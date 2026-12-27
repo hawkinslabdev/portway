@@ -72,7 +72,7 @@
     --card-foreground: 240 10% 3.9%;
     --muted: 240 4.8% 95.9%;
     --ground: 240 4.8% 97.5%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted-foreground: 240 4% 42%;
     --border: 240 5.9% 90%;
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 98%;
@@ -112,6 +112,12 @@
     --nav-indent: 2.1875rem;
     --topbar-height: 3.5rem;
     --sidebar-width: 16rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-base: 0.875rem;
+    --text-md: 1rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.75rem;
     --app-font: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'Consolas', monospace;
     --check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
@@ -173,7 +179,7 @@
     --card-foreground: 240 10% 3.9%;
     --muted: 240 4.8% 95.9%;
     --ground: 240 4.8% 97.5%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted-foreground: 240 4% 42%;
     --border: 240 5.9% 90%;
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 98%;
@@ -251,13 +257,17 @@
     border: 0;
 }
 
-/* Browser form-control styles reset the font family and font-size-adjust */
 button,
 input,
 select,
 textarea {
-    font-family: inherit;
-    font-size-adjust: inherit;
+    font: inherit;
+}
+
+code,
+kbd,
+pre {
+    font-family: var(--font-mono);
 }
 
 body {
@@ -268,9 +278,7 @@ body {
     height: 100vh;
     width: 100vw;
     overflow: hidden;
-    font-size: 0.875rem;
-    /* Scales IBM Plex to a 0.55 x-height, matching Beacon's apparent text size */
-    font-size-adjust: ex-height 0.55;
+    font-size: var(--text-base);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
 }
@@ -388,7 +396,7 @@ aside {
     padding: 0.5rem 1rem;
     background: hsl(var(--destructive));
     color: #fff;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     line-height: 1.4;
     text-align: center;
 }
@@ -516,14 +524,14 @@ aside {
 }
 
 .brand-name {
-    font-size: 0.9rem;
+    font-size: var(--text-base);
     font-weight: 700;
     letter-spacing: -0.02em;
 }
 
 .nav-label {
     flex-shrink: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     color: hsl(var(--sidebar-muted));
     padding: 1.125rem 1.125rem 0.375rem;
@@ -540,7 +548,7 @@ aside {
     height: var(--nav-row);
     margin: 0 0.5rem;
     padding: 0 0.625rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     border-radius: var(--nav-radius);
     cursor: pointer;
     transition:
@@ -746,7 +754,7 @@ aside {
     color: hsl(var(--sidebar-fg));
     display: grid;
     place-items: center;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
 }
 
@@ -797,7 +805,7 @@ aside {
     display: grid;
     place-items: center;
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 600;
     color: hsl(var(--muted-foreground));
     cursor: pointer;
@@ -844,13 +852,13 @@ aside {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     font-weight: 600;
     color: hsl(var(--sidebar-fg));
 }
 
 .account-version {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--sidebar-muted));
     font-variant-numeric: tabular-nums;
 }
@@ -888,7 +896,7 @@ aside {
     background: transparent;
     color: hsl(var(--foreground));
     text-align: left;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-family: inherit;
     cursor: pointer;
 }
@@ -905,13 +913,13 @@ aside {
 
 .account-menu-head strong {
     display: block;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
 }
 
 .account-menu-head span {
     display: block;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1023,7 +1031,7 @@ main {
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     overflow: hidden;
 }
 
@@ -1068,18 +1076,18 @@ main {
 
 .page-sub {
     margin: 0.25rem 0 0;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: hsl(var(--muted-foreground));
 }
 
 h1 {
-    font-size: 1.35rem;
+    font-size: var(--text-xl);
     font-weight: 700;
     letter-spacing: -0.02em;
 }
 
 .page-subtitle {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
@@ -1104,7 +1112,7 @@ h1 {
 .btn {
     height: 2.125rem;
     padding: 0 0.875rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     font-weight: 500;
     border-radius: var(--nav-radius);
     cursor: pointer;
@@ -1160,7 +1168,7 @@ h1 {
 }
 .btn-sm {
     padding: 0.25rem 0.625rem;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     height: auto;
 }
 .btn-icon {
@@ -1187,7 +1195,7 @@ h1 {
     gap: 0.25rem;
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     white-space: nowrap;
 }
@@ -1229,12 +1237,12 @@ h1 {
 }
 
 .summary-label {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
 }
 
 .summary-value {
-    font-size: 1.375rem;
+    font-size: var(--text-xl);
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.2;
@@ -1243,7 +1251,7 @@ h1 {
 }
 
 .summary-sub {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     margin-top: 0.375rem;
 }
@@ -1267,7 +1275,7 @@ h1 {
 
 .card-title {
     margin: 0;
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     letter-spacing: -0.01em;
     user-select: none;
@@ -1346,7 +1354,7 @@ h1 {
     right: 0.75rem;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
     pointer-events: none;
 }
@@ -1393,18 +1401,18 @@ h1 {
 }
 
 .setting-label label {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 500;
 }
 
 .setting-label p {
     margin: 0.125rem 0 0;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
 }
 
 .setting-value {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     text-align: right;
     color: hsl(var(--muted-foreground));
 }
@@ -1413,7 +1421,7 @@ h1 {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.25rem 2rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     align-items: baseline;
 }
 
@@ -1428,7 +1436,7 @@ h1 {
 }
 
 .restart-note {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--warning));
 }
 
@@ -1438,7 +1446,7 @@ h1 {
 }
 
 .field-error {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1.4;
     color: hsl(var(--destructive-text));
     margin-top: 0.25rem;
@@ -1460,7 +1468,7 @@ h1 {
     align-items: center;
     gap: 0.5rem;
     min-height: 2rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     cursor: pointer;
 }
 
@@ -1469,12 +1477,12 @@ h1 {
 }
 
 .env-flag {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--warning));
 }
 
 .wh-preset-info {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
@@ -1491,7 +1499,7 @@ h1 {
 }
 
 .toggle-row > label:last-child {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 500;
     cursor: pointer;
 }
@@ -1523,7 +1531,7 @@ h1 {
 .table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
 }
 
 .table thead {
@@ -1539,7 +1547,7 @@ h1 {
     padding: 0.5rem 0.75rem;
     color: hsl(var(--muted-foreground));
     font-weight: 500;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     white-space: nowrap;
 }
 
@@ -1571,7 +1579,7 @@ h1 {
 
 .table code {
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     background: hsl(var(--muted));
     padding: 0.125rem 0.375rem;
     border-radius: var(--nav-radius);
@@ -1592,7 +1600,7 @@ h1 {
 
 .col-mono {
     font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 .col-mono.is-recent {
@@ -1603,7 +1611,7 @@ h1 {
     text-align: center;
     padding: 3rem 1rem;
     color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
+    font-size: var(--text-base);
 }
 
 /* Pagination */
@@ -1620,7 +1628,7 @@ h1 {
 }
 
 .pagination-info {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
 }
 
@@ -1687,7 +1695,7 @@ body:has(.drawer-backdrop.open) main {
 }
 
 .drawer-title {
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
 }
 
@@ -1706,7 +1714,7 @@ body:has(.drawer-backdrop.open) main {
     border-radius: var(--nav-radius);
     padding: 1rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     white-space: pre-wrap;
     word-break: break-word;
     max-height: 280px;
@@ -1717,7 +1725,7 @@ body:has(.drawer-backdrop.open) main {
 
 .token-reveal-note {
     margin: 0 0 1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
 }
@@ -1727,7 +1735,7 @@ body:has(.drawer-backdrop.open) main {
 }
 .token-reveal-value {
     max-height: none;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     word-break: break-all;
     user-select: all;
 }
@@ -1754,7 +1762,7 @@ body:has(.drawer-backdrop.open) main {
     border: none;
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
     color: hsl(var(--foreground));
     text-align: left;
@@ -1801,7 +1809,7 @@ body:has(.drawer-backdrop.open) main {
 }
 
 .accordion-section-title {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1826,7 +1834,7 @@ body:has(.drawer-backdrop.open) main {
     display: grid;
     grid-template-columns: minmax(140px, 1fr) 2fr;
     gap: 0.5rem 1rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
 }
 
 .kv-key {
@@ -1836,7 +1844,7 @@ body:has(.drawer-backdrop.open) main {
 }
 
 .kv-val {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
     word-break: break-all;
 }
@@ -1863,7 +1871,7 @@ body:has(.drawer-backdrop.open) main {
     padding: 0.875rem 0;
     border-bottom: 1px solid hsl(var(--border));
     gap: 1rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
 }
 
 .settings-item:last-child {
@@ -1876,13 +1884,13 @@ body:has(.drawer-backdrop.open) main {
 }
 
 .settings-item-desc {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     margin-top: 0.125rem;
 }
 
 .settings-item-value {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
     color: hsl(var(--muted-foreground));
     text-align: right;
@@ -1923,7 +1931,7 @@ body:has(.drawer-backdrop.open) main {
     gap: 0.375rem;
     padding: 0.3rem 0.625rem;
     border-radius: 4px;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
@@ -1981,7 +1989,7 @@ body:has(.drawer-backdrop.open) main {
     background: hsl(var(--log-bg));
     padding: 1rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1.6;
 }
 
@@ -2025,7 +2033,7 @@ body:has(.drawer-backdrop.open) main {
 
 .log-count {
     margin-left: auto;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
@@ -2047,7 +2055,7 @@ input[type='radio'] {
 .pill {
     background: hsl(var(--muted));
     color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
@@ -2140,7 +2148,7 @@ input[type='radio'] {
 }
 
 .signin-statement p {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
     text-wrap: pretty;
@@ -2148,7 +2156,7 @@ input[type='radio'] {
 
 .signin-statement .signin-statement-title {
     margin-bottom: 0.5rem;
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -2269,12 +2277,12 @@ input[type='radio'] {
 }
 
 .landing-title {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
 }
 
 .landing-desc {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
 }
@@ -2296,7 +2304,7 @@ input[type='radio'] {
 }
 
 .signin-wordmark {
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     letter-spacing: -0.02em;
 }
@@ -2313,14 +2321,14 @@ input[type='radio'] {
 }
 
 .signin-header h1 {
-    font-size: 1.35rem;
+    font-size: var(--text-xl);
     font-weight: 600;
     letter-spacing: -0.02em;
 }
 
 .signin-header p {
     margin-top: 0.375rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
 }
@@ -2358,7 +2366,7 @@ input[type='radio'] {
     gap: 0.75rem;
     min-height: 2.75rem;
     margin-top: 0.5rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     cursor: pointer;
 }
 
@@ -2367,20 +2375,20 @@ input[type='radio'] {
     align-items: center;
     flex-wrap: wrap;
     gap: 0.35rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 500;
     color: hsl(var(--foreground));
 }
 
 .field-help {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1.5;
     color: hsl(var(--muted-foreground));
 }
 
 .field-help code {
     font-family: var(--font-mono);
-    font-size: 0.78em;
+    font-size: 0.92em;
     background: hsl(var(--muted));
     border: 1px solid hsl(var(--border));
     border-radius: var(--nav-radius);
@@ -2397,7 +2405,7 @@ input[type='radio'] {
     border-radius: var(--nav-radius);
     color: hsl(var(--foreground));
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     outline: none;
     transition: border-color 0.15s;
 }
@@ -2405,7 +2413,7 @@ input[type='radio'] {
 .signin-panel .input {
     user-select: text;
     height: 2.25rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
 }
 
 .input:focus {
@@ -2440,7 +2448,7 @@ textarea.input {
 select.input-sm {
     width: auto;
     height: 1.75rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
 }
 
 input.input-title {
@@ -2449,7 +2457,7 @@ input.input-title {
     min-width: 0;
     padding: 0.2rem 0.5rem;
     border-color: hsl(var(--primary));
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
 }
 
@@ -2459,7 +2467,7 @@ input.input-secret {
 
 textarea.input-code {
     font-family: var(--font-mono);
-    font-size: 0.78rem;
+    font-size: var(--text-xs);
     line-height: 1.65;
     background: hsl(var(--muted) / 0.5);
     tab-size: 2;
@@ -2475,7 +2483,7 @@ textarea.input-code {
     background: hsl(var(--destructive) / 0.08);
     border-radius: var(--nav-radius);
     padding: 0.5rem 0.75rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     line-height: 1.4;
     margin-top: 0.875rem;
     margin-bottom: 0;
@@ -2523,7 +2531,7 @@ textarea.input-code {
     position: absolute;
     z-index: 300;
     padding: 0.375rem 0.625rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     line-height: 1.4;
     color: hsl(var(--foreground));
@@ -2609,7 +2617,7 @@ a {
     min-width: 240px;
     max-width: 380px;
     pointer-events: auto;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     animation: toastIn 0.2s ease-out;
 }
 
@@ -2786,7 +2794,7 @@ a {
     gap: 0.2rem;
     background: hsl(var(--muted));
     color: hsl(var(--foreground));
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     padding: 0.15rem 0.25rem 0.15rem 0.5rem;
     border-radius: 4px;
@@ -2799,7 +2807,7 @@ a {
     cursor: pointer;
     padding: 0 0.1rem;
     line-height: 1;
-    font-size: 0.9rem;
+    font-size: var(--text-base);
     color: hsl(var(--muted-foreground));
     display: flex;
     align-items: center;
@@ -2814,7 +2822,7 @@ a {
     border: none;
     outline: none;
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     color: hsl(var(--foreground));
     flex: 1;
     min-width: 60px;
@@ -2842,7 +2850,7 @@ a {
 
 .tag-dropdown-item {
     padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     cursor: pointer;
     border-bottom: 1px solid hsl(var(--border));
 }
@@ -2875,7 +2883,7 @@ a {
     background: none;
     color: hsl(var(--muted-foreground));
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     white-space: nowrap;
     cursor: pointer;
     transition:
@@ -2932,7 +2940,7 @@ a {
     background: transparent;
     border: none;
     cursor: pointer;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     font-family: inherit;
     color: hsl(var(--foreground));
     white-space: nowrap;
@@ -2969,7 +2977,7 @@ a {
     display: inline-block;
     margin-left: 0.25rem;
     opacity: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
 }
 .sortable.asc .sort-icon,
 .sortable.desc .sort-icon {
@@ -3005,7 +3013,7 @@ a {
 .autocomplete-item {
     padding: 0.5rem 0.75rem;
     cursor: pointer;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     border-bottom: 1px solid hsl(var(--border));
 }
 
@@ -3026,7 +3034,7 @@ a {
     padding: 0.625rem 1.25rem;
     background: hsl(var(--warning) / 0.1);
     border-bottom: 1px solid hsl(var(--warning) / 0.3);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: hsl(var(--warning-text));
     flex-shrink: 0;
 }
@@ -3069,7 +3077,7 @@ a {
     justify-content: space-between;
     padding: 0.625rem 1rem;
     border-top: 1px solid hsl(var(--border));
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
     flex-shrink: 0;
     gap: 0.75rem;
@@ -3085,7 +3093,7 @@ a {
     border-radius: var(--nav-radius);
     background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     font-family: inherit;
     cursor: pointer;
     transition: background 0.15s;
@@ -3146,7 +3154,7 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-list-search input {
     width: 100%;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
 }
 
 .ep-list-scroll {
@@ -3156,7 +3164,7 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-list-group {
     padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     color: hsl(var(--muted-foreground));
     user-select: none;
@@ -3173,7 +3181,7 @@ th.sortable.sort-desc .sort-icon {
     padding: 0.4rem 0.625rem;
     cursor: pointer;
     border-radius: var(--nav-radius);
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     color: hsl(var(--foreground));
     transition: background 0.1s;
 }
@@ -3227,7 +3235,7 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-list-versions {
     flex-shrink: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
     color: hsl(var(--muted-foreground));
 }
@@ -3285,7 +3293,7 @@ th.sortable.sort-desc .sort-icon {
     background: transparent;
     color: hsl(var(--foreground));
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -3343,7 +3351,7 @@ th.sortable.sort-desc .sort-icon {
     border-radius: var(--nav-radius);
     background: hsl(var(--muted));
     color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
 }
 
 .ep-copy:hover code {
@@ -3359,7 +3367,7 @@ th.sortable.sort-desc .sort-icon {
 
 .field-hint {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
@@ -3396,7 +3404,7 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-detail-header h2 {
     flex: 1 1 8rem;
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     margin: 0;
     min-width: 0;
@@ -3435,7 +3443,7 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-form .card-title,
 .ep-detail-body > .card > .card-header .card-title {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: hsl(var(--muted-foreground));
 }
 
@@ -3462,17 +3470,17 @@ th.sortable.sort-desc .sort-icon {
 
 .ep-dirty {
     margin-right: auto;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
 .ep-state {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--warning-text));
 }
 
 .field-label-hint {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     font-weight: 400;
 }
@@ -3507,7 +3515,7 @@ th.sortable.sort-desc .sort-icon {
     align-items: center;
     height: 2rem;
     padding: 0 0.75rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     border-radius: var(--nav-radius);
     border: 1px solid hsl(var(--border));
@@ -3626,7 +3634,7 @@ th.sortable.sort-desc .sort-icon {
 .input-mono,
 .input-secret {
     font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
 }
 .secret-name {
     overflow-wrap: anywhere;
@@ -3643,7 +3651,7 @@ th.sortable.sort-desc .sort-icon {
 }
 .secret-empty {
     padding: 0.625rem 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     color: hsl(var(--muted-foreground));
 }
 .secret-add .secret-name-input {
@@ -3701,7 +3709,7 @@ th.sortable.sort-desc .sort-icon {
     flex: 1;
     min-width: 0;
     font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
 }
 .wh-verify-head .wh-mode {
@@ -3737,7 +3745,7 @@ th.sortable.sort-desc .sort-icon {
     display: block;
     padding: 0 0.75rem 0.5rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     overflow-wrap: anywhere;
 }
@@ -3770,7 +3778,7 @@ th.sortable.sort-desc .sort-icon {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     color: hsl(var(--muted-foreground));
 }
@@ -3789,7 +3797,7 @@ th.sortable.sort-desc .sort-icon {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -3820,10 +3828,10 @@ th.sortable.sort-desc .sort-icon {
     gap: 0.75rem;
     align-items: center;
     padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
 }
 .wh-delivery-head {
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: hsl(var(--muted-foreground));
     border-bottom: 1px solid hsl(var(--border));
@@ -3850,7 +3858,7 @@ th.sortable.sort-desc .sort-icon {
     background: hsl(var(--muted) / 0.35);
     border-top: 1px solid hsl(var(--border));
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -3905,7 +3913,7 @@ th.sortable.sort-desc .sort-icon {
     border-radius: var(--nav-radius);
     background: transparent;
     color: hsl(var(--muted-foreground));
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     font-family: inherit;
     font-weight: 500;
     cursor: pointer;
@@ -3940,7 +3948,7 @@ th.sortable.sort-desc .sort-icon {
     flex: 1;
     gap: 0.5rem;
     color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     padding: 2rem;
     text-align: center;
 }
@@ -4007,12 +4015,12 @@ th.sortable.sort-desc .sort-icon {
     flex-shrink: 0;
 }
 .alert-dialog-title {
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     color: hsl(var(--foreground));
 }
 .alert-dialog-description {
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     color: hsl(var(--muted-foreground));
     line-height: 1.55;
 }
@@ -4054,19 +4062,19 @@ th.sortable.sort-desc .sort-icon {
 }
 
 .ep-overview-card-type {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: hsl(var(--muted-foreground));
 }
 .ep-overview-card-name {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 500;
     margin-top: 0.125rem;
 }
 .ep-overview-card-sub {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     margin-top: 0.125rem;
     overflow: hidden;
@@ -4119,7 +4127,7 @@ th.sortable.sort-desc .sort-icon {
     align-items: center;
     gap: 0.375rem;
     padding: 0.375rem 0.625rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     font-weight: 500;
     color: hsl(var(--foreground));
     background: transparent;
@@ -4179,7 +4187,7 @@ th.sortable.sort-desc .sort-icon {
     gap: 0.5rem;
     width: 100%;
     padding: 0.5rem 0.625rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-base);
     color: hsl(var(--foreground));
     background: transparent;
     border: none;
@@ -4289,7 +4297,7 @@ th.sortable.sort-desc .sort-icon {
 }
 
 .dialog-title {
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     line-height: 1.4;
     color: hsl(var(--foreground));
@@ -4345,7 +4353,7 @@ th.sortable.sort-desc .sort-icon {
     gap: 0.5rem;
     min-height: 2rem;
     cursor: pointer;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
 }
 
 /* Accordion */
@@ -4370,7 +4378,7 @@ th.sortable.sort-desc .sort-icon {
     justify-content: space-between;
     width: 100%;
     padding: 0.875rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 500;
     color: hsl(var(--foreground));
     background: transparent;
@@ -4409,7 +4417,7 @@ th.sortable.sort-desc .sort-icon {
     overflow: hidden;
     padding: 0 1rem;
     color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     line-height: 1.6;
     will-change: height;
 }
@@ -4442,7 +4450,7 @@ body.has-promo .signin-theme {
     background: hsl(var(--muted));
     color: hsl(var(--foreground));
     padding: 0 1rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     display: none;
     align-items: center;
@@ -4502,7 +4510,7 @@ body.has-promo .signin-theme {
     align-items: center;
     gap: 0.75rem;
     margin: 1.5rem 0 1rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
 }
 
@@ -4528,7 +4536,7 @@ body.has-promo .signin-theme {
 
 .signin-footer {
     margin-top: 2rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: hsl(var(--muted-foreground));
     text-align: center;
     max-width: 20rem;
@@ -4558,7 +4566,7 @@ body.has-promo .signin-theme {
 
 .seg-btn {
     padding: 0.2rem 0.6rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     font-family: var(--app-font);
     border: none;
@@ -4595,7 +4603,7 @@ body.has-promo .signin-theme {
     border: 1px solid hsl(var(--border));
     border-radius: var(--nav-radius);
     padding: 0.45rem 0.7rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-family: var(--app-font);
     box-shadow: 0 4px 12px hsl(var(--foreground) / 0.1);
     display: flex;
@@ -4606,7 +4614,7 @@ body.has-promo .signin-theme {
 
 .chart-tooltip-label {
     color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
 }
 
 .chart-tooltip-value {
@@ -4833,14 +4841,14 @@ body.has-promo .signin-theme {
     padding-right: 1rem;
     border-right: 1px solid hsl(var(--border));
     color: hsl(var(--destructive-text));
-    font-size: 1.75rem;
+    font-size: var(--text-2xl);
     font-weight: 700;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
 }
 
 .status-head h1 {
-    font-size: 1.35rem;
+    font-size: var(--text-xl);
     font-weight: 600;
 }
 
@@ -4857,7 +4865,7 @@ body.has-promo .signin-theme {
     border: 1px solid hsl(var(--border));
     border-radius: var(--nav-radius);
     background: hsl(var(--muted) / 0.5);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
 }
 
 .status-meta div {
