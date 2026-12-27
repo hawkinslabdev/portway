@@ -27,7 +27,7 @@
                 </svg>
                 Refresh
             </button>
-            <button class="btn btn-primary" data-on="click:openCreateDrawer">
+            <button class="btn btn-primary" id="addTokenBtn" hidden data-on="click:openCreateDrawer">
                 <svg
                     width="13"
                     height="13"
@@ -97,12 +97,12 @@
                             <th class="sortable" data-col="status" tabindex="0" aria-sort="none" data-on="click:setSort" data-args='["status"]'>
                                 Status <span class="sort-icon">↕</span>
                             </th>
-                            <th style="width:88px; text-align:right; padding-right:1rem;">Actions</th>
+                            <th id="tokenActionsHead" hidden style="width:112px; text-align:right; padding-right:1rem;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="tokenTableBody">
                         <tr>
-                            <td colspan="10" class="empty-state">Loading…</td>
+                            <td colspan="9" class="empty-state">Loading…</td>
                         </tr>
                     </tbody>
                 </table>
@@ -393,6 +393,7 @@
 </div>
 
 <script>
+let isAdmin = false;
 let allTokens = [];
 let filteredTokens = [];
 let endpointSuggestions = [];
@@ -586,10 +587,14 @@ function lastUsedLabel(iso) {
 }
 
 async function refreshAll() {
-  const [epsResult, envResult] = await Promise.allSettled([
+  const [epsResult, envResult, userResult] = await Promise.allSettled([
     api('/_/api/endpoints', { failure: 'Failed to load endpoints' }),
-    api('/_/api/environments', { failure: 'Failed to load environments' })
+    api('/_/api/environments', { failure: 'Failed to load environments' }),
+    api('/_/api/users/me', { silent: true })
   ]);
+
+  isAdmin = userResult.value?.role === 'administrator';
+  document.getElementById('addTokenBtn').hidden = !isAdmin;
 
   if (epsResult.status === 'fulfilled') {
     const eps = epsResult.value;
@@ -663,7 +668,7 @@ function formatPills(str) {
 
 function renderTable() {
   const tbody = document.getElementById('tokenTableBody');
-  const activeCount = allTokens.filter(t => t.is_active).length;
+  document.getElementById('tokenActionsHead').hidden = !isAdmin;
 
   document.querySelectorAll('th.sortable').forEach(th => {
     const col = th.dataset.col;
@@ -675,7 +680,7 @@ function renderTable() {
   });
 
   if (!filteredTokens.length) {
-    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">${allTokens.length ? 'No matching tokens' : 'No tokens found'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${isAdmin ? 10 : 9}" class="empty-state">${allTokens.length ? 'No matching tokens' : 'No tokens found'}</td></tr>`;
     updatePagination(0);
     return;
   }
@@ -715,12 +720,12 @@ function renderTable() {
       <td class="col-mono${isRecent(t.last_used_at) ? ' is-recent' : ''}">${esc(lastUsedLabel(t.last_used_at))}</td>
       <td class="col-mono">${expires}</td>
       <td>${badge}</td>
-      <td style="text-align:right; padding-right:1rem; width:112px;">
+      ${isAdmin ? `<td style="text-align:right; padding-right:1rem;">
         <div style="display:inline-flex; gap:2px; align-items:center;">
           <button class="btn-icon" data-tooltip="Edit token" data-on="click:openEditDrawer" data-args="${actionArgs(t.id)}">${editIcon}</button>
           ${revokeBtn}
         </div>
-      </td>
+      </td>` : ''}
     </tr>`;
   }).join('');
 

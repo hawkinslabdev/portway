@@ -10,6 +10,7 @@ using System.Reflection;
 
 namespace PortwayApi.Tests.Services;
 
+[Collection("Integration")]
 public class EnvironmentSettingsProviderTests : IDisposable
 {
     private readonly TempDirectory _testBaseDir;
