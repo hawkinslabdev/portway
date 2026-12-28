@@ -143,8 +143,10 @@ public sealed class AdminUserService
     public async Task<bool> UpdateAsync(int id, string? password, string? role, bool? isActive, string? email = null,
         string? displayName = null, (string Style, string? Seed)? avatar = null)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
         var user = await _db.AdminUsers.FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return false;
+        var wasAdministrator = IsActiveAdministrator(user);
 
         if (!string.IsNullOrEmpty(password)) user.PasswordHash = HashPassword(password);
         if (role is not null) user.Role = role;
@@ -154,18 +156,26 @@ public sealed class AdminUserService
         if (avatar is { } a) (user.AvatarStyle, user.AvatarSeed) = (a.Style, a.Seed);
 
         await _db.SaveChangesAsync();
+        if (wasAdministrator && !IsActiveAdministrator(user) && await IsLastAdministratorAsync(id))
+            return false;
+
+        await transaction.CommitAsync();
         return true;
     }
 
     public async Task<bool> DeleteAsync(int id)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
         var user = await _db.AdminUsers.FirstOrDefaultAsync(u => u.Id == id);
-        if (user is null) return false;
+        if (user is null || (IsActiveAdministrator(user) && await IsLastAdministratorAsync(id))) return false;
 
         _db.AdminUsers.Remove(user);
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return true;
     }
+
+    private static bool IsActiveAdministrator(AdminUser user) => user.IsActive && user.Role == AdminUserRoles.Administrator;
 
     /// <summary>
     /// Checks if the given account is the sole remaining active administrator.
