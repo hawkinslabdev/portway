@@ -51,6 +51,20 @@ public class UrlValidatorTests : IDisposable
     }
 
     [Theory]
+    [InlineData("http://erp.test:8443/", true)]
+    [InlineData("http://erp.test/", false)]
+    [InlineData("http://erp.test:22/", false)]
+    [InlineData("https://web.test/", true)]
+    [InlineData("http://web.test/", false)]
+    [InlineData("http://[::1]:9000/", true)]
+    [InlineData("http://[::1]:9001/", false)]
+    public void IsUrlSafe_EntryWithPort_AllowsOnlyThatPort(string url, bool expected)
+    {
+        var validator = CreateValidator(["erp.test:8443", "*.test:443", "[::1]:9000"]);
+        Assert.Equal(expected, validator.IsUrlSafe(url));
+    }
+
+    [Theory]
     [InlineData("http://[::1]:8080/", true)]
     [InlineData("http://[0:0:0:0:0:0:0:1]/", true)]
     [InlineData("http://[::2]/", false)]

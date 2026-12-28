@@ -159,7 +159,8 @@ public class UrlValidator
             // blockedIpRanges applies at connection
             bool isHostAllowed = _allowedHosts.Any(allowed =>
                 string.Equals(host, allowed, StringComparison.OrdinalIgnoreCase) ||
-                MatchHostPattern(host, allowed));
+                MatchHostPattern(host, allowed) ||
+                MatchHostPattern($"{uri.Host}:{uri.Port}", allowed));
 
             if (!isHostAllowed)
             {
