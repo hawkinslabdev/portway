@@ -27,6 +27,7 @@ public static class EnvAliases
         ("PORTWAY_MAX_CONNECTIONS", "Kestrel__Limits__MaxConcurrentConnections", "Kestrel:Limits:MaxConcurrentConnections"),
         ("PORTWAY_KNOWN_PROXIES", "ForwardedHeaders__KnownProxies__0", "ForwardedHeaders:KnownProxies[]"),
         ("PORTWAY_KNOWN_NETWORKS", "ForwardedHeaders__KnownNetworks__0", "ForwardedHeaders:KnownNetworks[]"),
+        ("PORTWAY_FORWARDED_HOSTS", "ForwardedHeaders__AllowedHosts__0", "ForwardedHeaders:AllowedHosts[]"),
         ("PORTWAY_OIDC_ENABLED", "Oidc__Enabled", "Oidc:Enabled"),
         ("PORTWAY_MCP_ENABLED", "Mcp__Enabled", "Mcp:Enabled"),
         ("PORTWAY_MCP_CHAT_ENABLED", "Mcp__ChatEnabled", "Mcp:ChatEnabled"),
