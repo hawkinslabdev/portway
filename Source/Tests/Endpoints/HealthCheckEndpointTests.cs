@@ -8,6 +8,10 @@ namespace PortwayApi.Tests.Endpoints;
 
 public class HealthCheckEndpointTests : ApiTestBase
 {
+    public HealthCheckEndpointTests() : base(connectTimeoutSeconds: 1, healthMonitor: true)
+    {
+    }
+
     [Fact]
     public async Task GetHealthLive_ReturnsOk()
     {
