@@ -138,7 +138,8 @@ public static class ProxyFailoverHelper
         if (fallbackUrls == null || fallbackUrls.Count == 0)
             return candidates;
 
-        var basePrefix = baseUrl.TrimEnd('/');
+        var (basePath, baseQuery) = SplitQuery(baseUrl);
+        var basePrefix = basePath.TrimEnd('/');
         if (string.IsNullOrEmpty(basePrefix) || !fullUrl.StartsWith(basePrefix, StringComparison.OrdinalIgnoreCase))
             return candidates;
 
@@ -146,11 +147,35 @@ public static class ProxyFailoverHelper
         foreach (var fallback in fallbackUrls)
         {
             if (!string.IsNullOrWhiteSpace(fallback))
-                candidates.Add(fallback.TrimEnd('/') + suffix);
+                candidates.Add(Rebase(fallback, suffix, baseQuery));
         }
 
         return candidates;
     }
+
+    private static (string Path, string Query) SplitQuery(string url)
+    {
+        var index = url.IndexOf('?');
+        return index < 0 ? (url, string.Empty) : (url[..index], url[(index + 1)..]);
+    }
+
+    private static string Rebase(string fallback, string suffix, string baseQuery)
+    {
+        var (path, ownQuery) = SplitQuery(fallback);
+        if (ownQuery.Length == 0)
+            return path.TrimEnd('/') + suffix;
+
+        var (suffixPath, suffixQuery) = SplitQuery(suffix);
+        var parameters = suffixQuery.Split('&', StringSplitOptions.RemoveEmptyEntries).ToList();
+        foreach (var baked in baseQuery.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            parameters.Remove(baked);
+
+        var reserved = ownQuery.Split('&').Select(ParameterName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        parameters.RemoveAll(parameter => reserved.Contains(ParameterName(parameter)));
+        return $"{path.TrimEnd('/')}{suffixPath}?{string.Join('&', parameters.Prepend(ownQuery))}";
+    }
+
+    private static string ParameterName(string parameter) => System.Net.WebUtility.UrlDecode(parameter.Split('=', 2)[0]);
 
     public static bool IsTransientStatus(int statusCode) => statusCode is 502 or 503 or 504;
 

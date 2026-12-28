@@ -46,6 +46,18 @@ public class ProxyFailoverHelperTests
         Assert.Single(result);
     }
 
+    [Theory]
+    [InlineData("http://primary/api(42)?v=1&x=2", "http://standby/api", "http://standby/api(42)?v=1&x=2")]
+    [InlineData("http://primary/api/items?v=1&x=2", "http://standby/api?key=b", "http://standby/api/items?key=b&x=2")]
+    [InlineData("http://primary/api/items?v=1&KEY=client&x=2", "http://standby/api?key=b", "http://standby/api/items?key=b&x=2")]
+    [InlineData("http://primary/api?v=1", "http://standby/api?key=b", "http://standby/api?key=b")]
+    public void BuildCandidateUrls_BaseUrlHasQuery_RebasesPathAndQuery(string fullUrl, string fallback, string expected)
+    {
+        var result = ProxyFailoverHelper.BuildCandidateUrls(fullUrl, "http://primary/api?v=1", [fallback]);
+
+        Assert.Equal([fullUrl, expected], result);
+    }
+
     [Fact]
     public void BuildCandidateUrls_BlankFallbacksSkipped()
     {
