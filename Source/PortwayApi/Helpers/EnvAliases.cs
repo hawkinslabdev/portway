@@ -34,6 +34,8 @@ public static class EnvAliases
         ("PORTWAY_TELEMETRY_PROVIDER", "Telemetry__Provider", "Telemetry:Provider"),
         ("PORTWAY_TELEMETRY_OTLP_ENDPOINT", "Telemetry__Otlp__Endpoint", "Telemetry:Otlp:Endpoint"),
         ("PORTWAY_TELEMETRY_SERVICE_NAME", "Telemetry__ServiceName", "Telemetry:ServiceName"),
+        ("PORTWAY_CACHING_PROVIDER", "Caching__Provider", "Caching:Provider"),
+        ("PORTWAY_CACHING_REDIS_CONNECTION_STRING", "Caching__Redis__ConnectionString", "Caching:Redis:ConnectionString"),
         ("PORTWAY_PORT_API", "Hosting__ApiPort", "Hosting:ApiPort"),
         ("PORTWAY_PORT_CONSOLE", "Hosting__ConsolePort", "Hosting:ConsolePort"),
         ("PORTWAY_HTTPS_ENABLED", "Use_HTTPS", null),
