@@ -9,7 +9,7 @@ Portway hosts an MCP server over HTTP. Endpoints with `Mcp.Exposed: true` are re
 
 ## Enable the MCP server
 
-Setting `Mcp:Enabled: true` in `appsettings.json` enables the server at `Mcp:Path` (default `/mcp`).
+The variable `PORTWAY_MCP_ENABLED=true` enables the server at `Mcp:Path` (default `/mcp`). The same settings in `appsettings.json`:
 
 ```json
 "Mcp": {
@@ -50,7 +50,7 @@ Setting `Mcp.Exposed: true` in `entity.json` registers one tool per HTTP method 
 | `Instruction` | No | string | Text appended to the tool description for the model, e.g. required filters or the response format |
 | `AllowedMethods` | No | string[] | Methods the MCP tool accepts. Methods outside the endpoint's methods are ignored. Default: the first method of the endpoint. |
 
-Tool names follow `{namespace}_{name}_{method}`, or `{name}_{method}` without a namespace (e.g. `products_GET`). `Instruction` changes the model-facing description. The Explorer summary stays unchanged.
+Tool names follow `{namespace}_{name}_{method}`, or `{name}_{method}` without a namespace (e.g. `products_GET`). The `Instruction` text changes the model-facing description. The Explorer summary stays unchanged.
 
 Tools for endpoints with [tenant headers](/guide/tenant-headers) list them in `GetEndpointInfo` (`TenantHeaders`) and accept their values in the `tenants` argument of `CallEndpoint`, e.g. `{"X-Company-Id": "ACME"}`.
 
@@ -96,5 +96,5 @@ Scope agent tokens to the required endpoints and environments: [Access Tokens](/
 
 Console views under **MCP**:
 
-- **Explorer** (`/_/mcp/explorer`): registered tools by namespace, with methods and endpoint links; requires `Mcp:Enabled: true`
+- **Explorer** (`/_/mcp/explorer`): registered tools by namespace, with methods and endpoint links; requires `PORTWAY_MCP_ENABLED=true`
 - **Chat** (`/_/mcp/chat`): an AI model calling Portway tools; requires [Chat configuration](/guide/mcp-chat)

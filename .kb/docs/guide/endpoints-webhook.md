@@ -81,7 +81,7 @@ Example with namespace `Webhooks` and endpoint name `Incoming`:
 }
 ```
 
-`AllowedColumns` contains a list of the accepted webhook ids; other ids return `404`. An endpoint with an empty or absent `AllowedColumns` will not load and returns `404` for every id. The id is stored in the `WebhookId` column with the casing in `AllowedColumns`. The route is exactly `/api/{env}/{namespace}/{name}/{id}`: extra segments and quoted or parenthesised ids return `404`. All properties: [Entity configuration](/reference/entity-config#webhook).
+The `AllowedColumns` property contains a list of the accepted webhook ids; other ids return `404`. An endpoint with an empty or absent `AllowedColumns` will not load and returns `404` for every id. The id is stored in the `WebhookId` column with the casing in `AllowedColumns`. The route is exactly `/api/{env}/{namespace}/{name}/{id}`: extra segments and quoted or parenthesised ids return `404`. All properties: [Entity configuration](/reference/entity-config#webhook).
 
 ## Sending webhooks
 
@@ -120,7 +120,7 @@ A webhook id without `Verification` requires a Portway Bearer token. A sender th
 
 ## Verification
 
-`Verification` sets one mode per webhook id. A verified id requires its signature or credential. Portway tokens and [environment authentication](/reference/environment-auth) do not apply to a verified id. `Verification` requires an endpoint with a namespace.
+The `Verification` object sets one mode per webhook id. A verified id requires its signature or credential. Portway tokens and [environment authentication](/reference/environment-auth) do not apply to a verified id. The `Verification` object requires an endpoint with a namespace.
 
 ```json [endpoints/Webhooks/Billing/Events/entity.json]
 {
@@ -134,7 +134,7 @@ A webhook id without `Verification` requires a Portway Bearer token. A sender th
 }
 ```
 
-`Secret` and `PreviousSecret` are [secret references](/reference/secrets#secret-store) in the request environment. A literal value, an unknown scheme or an invalid field makes that id return `401` and logs one startup error. Use one secret per sender: two ids with the same secret log a startup warning.
+The fields `Secret` and `PreviousSecret` are [secret references](/reference/secrets#secret-store) in the request environment. A literal value, an unknown scheme or an invalid field makes that id return `401` and logs one startup error. Use one secret per sender: two ids with the same secret log a startup warning.
 
 ### Modes
 
@@ -173,7 +173,7 @@ A webhook id without `Verification` requires a Portway Bearer token. A sender th
 
 Rules:
 
-- Signatures are compared in constant time on the raw body. `PreviousSecret` is tried after `Secret`.
+- Signatures are compared in constant time on the raw body. The `PreviousSecret` value is tried after `Secret`.
 - A key shorter than 16 bytes, a repeated signature, timestamp or id header, and a timestamp outside the window are refused.
 - The hash is SHA-256. A mode that signs neither a timestamp nor an id logs a startup warning: a captured delivery can be replayed.
 - A failed verification returns `401`, the same as a request without credentials. The log entry contains the scheme and the reason.
@@ -181,7 +181,7 @@ Rules:
 
 ## Deduplication
 
-`Deduplicate: true` stores a delivery once per webhook id and delivery id. A duplicate returns `200` with `Duplicate delivery ignored.` A delivery id stored with a different body returns `422` and the first body is retained. `DedupeKey: BodyHash` compares the body hash and has no `422`. A missing delivery id, or one longer than 255 characters, returns `400`.
+The setting `Deduplicate: true` stores a delivery once per webhook id and delivery id. A duplicate returns `200` with `Duplicate delivery ignored.` A delivery id stored with a different body returns `422` and the first body is retained. The setting `DedupeKey: BodyHash` compares the body hash and has no `422`. A missing delivery id, or one longer than 255 characters, returns `400`.
 
 The table requires a `DeliveryId` column and a unique index:
 
@@ -207,12 +207,12 @@ CREATE UNIQUE INDEX UX_WebhookData_Delivery ON WebhookData (WebhookId, DeliveryI
 Without the unique index, `Deduplicate` stores duplicates. The index applies to concurrent deliveries and to multiple instances.
 
 :::warning
-A header delivery id removes sender retries. It does not stop a replay with a changed id. `DedupeKey: BodyHash` blocks that replay and also drops two legitimate deliveries with an identical body.
+A header delivery id removes sender retries. It does not stop a replay with a changed id. The setting `DedupeKey: BodyHash` blocks that replay and also drops two legitimate deliveries with an identical body.
 :::
 
 ## Content types
 
-Webhook routes accept `application/json` and `application/*+json`. `AcceptForm: true` on a verified id stores an `application/x-www-form-urlencoded` body as raw text; the signature is computed over the raw body. Other content types return `415`. A `Hidden` endpoint accepts `application/json` only, and `AcceptForm` on a `Hidden` endpoint is a load error.
+Webhook routes accept `application/json` and `application/*+json`. The setting `AcceptForm: true` on a verified id stores an `application/x-www-form-urlencoded` body as raw text; the signature is computed over the raw body. Other content types return `415`. A `Hidden` endpoint accepts `application/json` only, and `AcceptForm` on a `Hidden` endpoint is a load error.
 
 A `Slack` id returns the challenge of a signed `url_verification` request and stores nothing.
 

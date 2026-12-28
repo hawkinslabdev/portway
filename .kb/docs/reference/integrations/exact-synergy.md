@@ -68,5 +68,5 @@ Separate Portway environments and separate Synergy accounts for test and product
 |---|---|
 | `401` or `403` from Synergy | Synergy rights of the domain account; NTLM on the Application Pool |
 | Connection refused | Synergy web service; firewall between Portway and Synergy |
-| `http` links with a TLS-terminating proxy | `ForwardedHeaders:KnownProxies` or `KnownNetworks` contains the proxy |
+| `http` links with a TLS-terminating proxy | `PORTWAY_KNOWN_PROXIES` or `PORTWAY_KNOWN_NETWORKS` contains the proxy |
 | Missing data | Synergy REST path in `Url` |

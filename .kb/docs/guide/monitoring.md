@@ -13,7 +13,7 @@ Monitoring sources: health check endpoints, optional per-request traffic logging
 |---|---|---|---|
 | `/health` | None | 15 s | Overall status |
 | `/health/live` | None | 5 s | `Alive`, without downstream checks; for liveness probes and load balancers |
-| `/health/details` | Token | 60 s | Each component check with status and duration |
+| `/health/details` | Token with full access or the scope `health/details` | 60 s | Each component check with status and duration |
 
 Response format, component checks and probe configuration: [Health Checks](/reference/health-checks). Request success rate and latency per endpoint: console [Health](/guide/webui#health) page.
 
@@ -34,12 +34,12 @@ Traffic logging records per-request metadata (path, status, duration, user, clie
 Fields, entry format, SQLite storage and example queries: [Audit and traffic logging](/reference/audit).
 
 :::warning
-`CaptureRequestBodies` and `CaptureResponseBodies` write bodies unfiltered. Webhook request bodies are never captured. Redacted headers: [Header sanitization](/reference/audit#header-sanitization).
+The settings `CaptureRequestBodies` and `CaptureResponseBodies` write bodies unfiltered. Webhook request bodies are never captured. Redacted headers: [Header sanitization](/reference/audit#header-sanitization).
 :::
 
 ## Log levels
 
-The `Serilog` section of `appsettings.json` sets log levels. `Debug` enables detailed traces. Levels and overrides: [Logging](/reference/logging#levels).
+The `Serilog` section of `appsettings.json` sets log levels. The `Debug` level enables detailed traces. Levels and overrides: [Logging](/reference/logging#levels).
 
 Application logs rotate daily (`portwayapi-20250503.log`); traffic logs rotate by file size (`proxy_traffic_20250503_143000.json`).
 

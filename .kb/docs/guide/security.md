@@ -52,7 +52,7 @@ Endpoints define their own environments and methods:
 }
 ```
 
-`Hidden` removes an endpoint from the OpenAPI document and does not restrict access.
+The `Hidden` property removes an endpoint from the OpenAPI document and does not restrict access.
 
 A request must pass both the token and the endpoint restrictions. Matrix: [Access Tokens](/guide/tokens#scoping-tokens).
 
@@ -60,7 +60,7 @@ A request must pass both the token and the endpoint restrictions. Matrix: [Acces
 
 ### Upstream hosts
 
-`environments/network-access-policy.json` restricts Proxy and Composite targets: [Network access policy](/guide/environments#network-access-policy). A request with a secret follows same-host redirects and returns any other redirect to the client: [Redirects](/guide/endpoints-proxy#redirects).
+The file `environments/network-access-policy.json` restricts Proxy and Composite targets: [Network access policy](/guide/environments#network-access-policy). A request with a secret follows same-host redirects and returns any other redirect to the client: [Redirects](/guide/endpoints-proxy#redirects).
 
 ### Security headers
 

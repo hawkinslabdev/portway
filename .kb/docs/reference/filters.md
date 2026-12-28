@@ -29,6 +29,8 @@ GET /api/500/Orders?$filter=OrderDate gt 2024-01-01
 GET /api/500/Customers?$filter=Name gt 'M'
 ```
 
+Numeric columns accept `add`, `sub`, `mul`, `div` and `mod`, e.g. `$filter=Price mul 2 gt 100`.
+
 ## Logical operators
 
 | Operator | Meaning | Example |
@@ -85,7 +87,6 @@ A malformed expression, unknown function or type mismatch returns `400` ([OData 
 
 | Feature | Alternative |
 |---|---|
-| Arithmetic (`add`, `mul`, …) | Precomputed columns or a view |
 | Regular expressions | `contains`, `startswith`, `endswith` |
 
 ## Related topics

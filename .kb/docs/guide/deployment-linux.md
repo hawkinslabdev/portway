@@ -26,7 +26,7 @@ The [Releases page](https://github.com/melosso/portway/releases/) contains these
 | `<tag>-Linux_x64.zip` | x64 | [ASP.NET Core Runtime 11](https://get.dot.net/11) required |
 | `<tag>-Linux_arm64.zip` | arm64 | [ASP.NET Core Runtime 11](https://get.dot.net/11) required |
 
-`SHA256SUMS` contains the SHA-256 checksum of each release file. Verification of the downloaded files:
+The file `SHA256SUMS` contains the SHA-256 checksum of each release file. Verification of the downloaded files:
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
@@ -173,7 +173,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now portway
 ```
 
-`WorkingDirectory` is required: Portway reads and writes `auth.db`, `log/`, `endpoints/` and `environments/` relative to the working directory.
+The `WorkingDirectory` setting is required: Portway reads and writes `auth.db`, `log/`, `endpoints/` and `environments/` relative to the working directory.
 
 ## Troubleshooting
 

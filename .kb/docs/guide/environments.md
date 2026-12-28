@@ -27,7 +27,7 @@ Environment names are free-form (e.g. `dev`, `prod`, `WMS`, `500`). The folder n
 
 ### Global settings
 
-`AllowedEnvironments` in the global file defines the routable environments:
+The `AllowedEnvironments` list in the global file defines the routable environments:
 
 ```json [environments/settings.json]
 {
@@ -38,7 +38,7 @@ Environment names are free-form (e.g. `dev`, `prod`, `WMS`, `500`). The folder n
 }
 ```
 
-`ServerName` is the default server name in forwarded headers. Property reference: [Environment settings](/reference/environment-settings#global-settings).
+The `ServerName` property is the default server name in forwarded headers. Property reference: [Environment settings](/reference/environment-settings#global-settings).
 
 :::warning
 An environment folder is routed only when `AllowedEnvironments` contains its name.
@@ -99,13 +99,13 @@ An `Authentication` block in the environment's `settings.json` adds API key, Bas
 }
 ```
 
-`OverrideGlobalToken: true` rejects Portway Bearer tokens in the environment. `AllowedEndpoints` limits a method to matching endpoints. Requests authenticated by these methods have no Portway token, and endpoints with `Tenancy` refuse them. Method fields for `ApiKey`, `Basic`, `Bearer`, `JWT` and `HMAC`: [Environment Authentication](/reference/environment-auth).
+The setting `OverrideGlobalToken: true` rejects Portway Bearer tokens in the environment. The `AllowedEndpoints` list limits a method to matching endpoints. Requests authenticated by these methods have no Portway token, and endpoints with `Tenancy` refuse them. Method fields for `ApiKey`, `Basic`, `Bearer`, `JWT` and `HMAC`: [Environment Authentication](/reference/environment-auth).
 
 Portway encrypts plaintext secrets in `settings.json` at the next start (`PWENC:...`). Keys and backup: [Secrets](/reference/secrets#encryption).
 
 ## Azure Key Vault
 
-`PORTWAY_KEY_VAULT_URI` adds Azure Key Vault as a source for connection strings, headers and secrets: [Azure Key Vault](/reference/secrets#azure-key-vault).
+The `PORTWAY_KEY_VAULT_URI` variable adds Azure Key Vault as a source for connection strings, headers and secrets: [Azure Key Vault](/reference/secrets#azure-key-vault).
 
 ## Network access policy
 
@@ -135,7 +135,7 @@ The file `environments/network-access-policy.json` defines the upstream hosts pr
 
 A proxy request is allowed when the target host matches `allowedHosts` and no resolved address is in `blockedIpRanges`.
 
-With only the two default localhost entries in `allowedHosts`, the machine's host name and interface addresses are added at startup. Explicit entries disable this.
+If `allowedHosts` has two or fewer entries, the machine's host name and interface addresses are added at startup.
 
 Wildcard examples (`*` does not cross dots):
 
@@ -156,7 +156,7 @@ The `ASPNETCORE_DOMAIN` environment variable adds a host name to the allowed lis
 |---|---|
 | "Environment not in the allowed list" | Add the name to `AllowedEnvironments` in `environments/settings.json`. |
 | "Settings.json not found for environment" | Create `environments/{name}/settings.json`. |
-| `500` on every request in one environment | `settings.json` fails to load or decrypt, or a referenced secret has no value. The log entry contains the cause. |
+| `500` on every request in one environment | The file `settings.json` fails to load or decrypt, or a referenced secret has no value. The log entry contains the cause. |
 | "Secret NAME has no value in environment" | Add the secret under **Environments** or in `Secrets`. |
 | "Access denied to environment" | Grant the environment to the token in the [console](/guide/webui) under **Access Tokens**. |
 | Proxy blocked, host not allowed | Add the host to `allowedHosts` in `network-access-policy.json` and restart. |

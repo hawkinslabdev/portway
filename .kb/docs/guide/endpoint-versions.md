@@ -47,7 +47,7 @@ endpoints/SQL/Inventory/Products/
 }
 ```
 
-`v2/entity.json` is a complete endpoint. Settings from `v1` are not inherited: copy methods, environments and `Mcp` settings that `v2` needs. The gateway loads the new folder without a restart.
+The file `v2/entity.json` is a complete endpoint. Settings from `v1` are not inherited: copy methods, environments and `Mcp` settings that `v2` needs. The gateway loads the new folder without a restart.
 
 In the console, **New version** on the endpoint page creates `v2/` with a copy of `entity.json` and its sibling files.
 
@@ -59,7 +59,7 @@ curl -H "Authorization: Bearer $TOKEN" "https://api.example.com/api/prod/v2/Inve
 
 A token scoped to `Inventory/Products` returns `403` here. That scope grants `v1`. Use a token with `Inventory/Products@v2` or `Inventory/Products*`.
 
-`/docs` opens the latest version and displays a version switch. `/docs/openapi/v2/openapi.json` contains the `v2` operations for client generation.
+The `/docs` page opens the latest version and displays a version switch. The document `/docs/openapi/v2/openapi.json` contains the `v2` operations for client generation.
 
 ## 4. Move clients to v2
 
@@ -102,7 +102,7 @@ The OpenAPI document marks the `v1` operations deprecated. Check the remaining `
 
 ## 6. Retire v1
 
-After the sunset date, set `"Enabled": false` in the `v1` file. `v1` requests return `503`, and the `v1` MCP tool is removed. `v2` is unchanged.
+After the sunset date, set `"Enabled": false` in the `v1` file. Requests to `v1` return `503`, and the `v1` MCP tool is removed. Version `v2` is unchanged.
 
 The next breaking change follows the same steps with a `v3/` folder.
 

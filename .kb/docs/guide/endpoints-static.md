@@ -35,7 +35,7 @@ endpoints/Static/ProductionMachine/
 
 All properties, types and defaults: [Entity configuration](/reference/entity-config#static).
 
-`ContentFile` resolves against the endpoint folder and may use `..` to reach a file elsewhere. The gateway's own files stay hidden: `auth.db`, `mcp.db`, `metrics.db`, `portway.key`, `.env`, and the `tokens/`, `.core/`, `.backups/` and `environments/` folders answer 404.
+The `ContentFile` path resolves against the endpoint folder and may use `..` to reach a file elsewhere. The gateway's own files stay hidden: `auth.db`, `mcp.db`, `metrics.db`, `portway.key`, `.env`, and the `tokens/`, `.core/`, `.backups/` and `environments/` folders answer 404.
 
 ## Supported content types
 
@@ -56,7 +56,7 @@ GET /api/prod/ProductionMachine?$filter=status eq 'running'&$top=5&$orderby=name
 GET /api/prod/ProductionMachine?$select=id,name,status
 ```
 
-A filtered JSON response contains `nextLink` with the next page URL if more items match, and `totalCount` with `$count=true`. `$top` defaults to `10`.
+A filtered JSON response contains `nextLink` with the next page URL if more items match, and `totalCount` with `$count=true`. The `$top` option defaults to `10`.
 
 Filtered responses include these headers:
 

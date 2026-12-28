@@ -36,7 +36,7 @@ The console provider list shows the exact URI per key, including the path base.
 Matching order at sign-in:
 
 1. An account bound to this provider by subject.
-2. An account whose email equals the email claim, if the provider marks the address verified. Password accounts and accounts of this provider are eligible.
+2. An account whose email equals the email claim, if the provider marks the address verified. Password accounts and accounts of this provider are eligible, except administrators. An administrator links the identity under **Users**.
 
 The username claim never matches an existing account. A match in step 2 is bound to the subject.
 
@@ -54,4 +54,4 @@ Deleting a provider unbinds its accounts; accounts without a password cannot sig
 
 ## Turning it off
 
-Setting `Oidc:Enabled: false` (**Settings → Security → Deployment & Access**) disables all providers: no provider buttons, `404` on the start route, and callbacks redirect to the sign-in page with an error. The setting is read per request. Provider records are not deleted.
+The variable `PORTWAY_OIDC_ENABLED=false`, or the switch under **Settings → Security → Deployment & Access**, disables all providers: no provider buttons, `404` on the start route, and callbacks redirect to the sign-in page with an error. A change in the console applies to the next request. Provider records are not deleted.

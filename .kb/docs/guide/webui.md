@@ -15,7 +15,7 @@ environment:
   - PORTWAY_SECURE_COOKIES=true
 ```
 
-The console listens on port 8081 (`PORTWAY_PORT_CONSOLE`). The API port (`PORTWAY_PORT_API`, default 8080) returns `404` for console paths. The console is enabled by default and accepts client addresses from loopback and `allowedHosts` in `environments/network-access-policy.json`. If `allowedHosts` has two or fewer entries, the IP addresses of the host are added. `PORTWAY_CONSOLE_ENABLED=false` turns it off. `PORTWAY_PUBLIC_ORIGINS` (comma-separated) allows external origins. `PORTWAY_SECURE_COOKIES` restricts cookies to HTTPS. All `Console` settings: [Application settings](/reference/app-settings#console).
+The console listens on port 8081 (`PORTWAY_PORT_CONSOLE`). The API port (`PORTWAY_PORT_API`, default 8080) returns `404` for console paths. The console is enabled by default and accepts client addresses from loopback and `allowedHosts` in `environments/network-access-policy.json`. If `allowedHosts` has two or fewer entries, the IP addresses of the host are added. The variable `PORTWAY_CONSOLE_ENABLED=false` turns the console off. The `PORTWAY_PUBLIC_ORIGINS` variable (comma-separated) allows external origins. The `PORTWAY_SECURE_COOKIES` variable restricts cookies to HTTPS. All `Console` settings: [Application settings](/reference/app-settings#console).
 
 ## Accounts
 
@@ -35,7 +35,7 @@ Every console change to environments, endpoints and MCP settings is recorded in 
 
 ## Health
 
-`/_/health` displays `/api` requests. Console (`/_`), documentation and `/health` requests are excluded. Data source: `GET /_/api/metrics/health`.
+The page `/_/health` displays `/api` requests. Console (`/_`), documentation and `/health` requests are excluded. Data source: `GET /_/api/metrics/health`.
 
 The dashboard health tiles display the last 24 hours (success rate, failures, p95, request count) and link to `/_/health`.
 

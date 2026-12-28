@@ -133,13 +133,13 @@ Failure response:
 }
 ```
 
-The response status is the failing step's status. `details` contains the cause of the failure. The response body of the failing step is not returned; it is written to the server log at Debug level. `completedSteps` contains the steps completed before the failure.
+The response status is the failing step's status. The `details` field contains the cause of the failure. The response body of the failing step is not returned; it is written to the server log at Debug level. The `completedSteps` field contains the steps completed before the failure.
 
 ## Troubleshooting
 
 | Symptom | Resolution |
 |---|---|
-| "Endpoint not found" | The step's `Endpoint` must match an existing proxy endpoint name exactly (case-sensitive). |
+| "Endpoint not found" | The step's `Endpoint` must match an existing proxy endpoint name, including its namespace. |
 | Transformation resolves to `null` | Check the `$prev.StepName.property` path and array indices against the referenced step's response. |
 | Timeouts | Execution time is the sum of all steps. Test slow steps individually. |
 

@@ -8,12 +8,12 @@ description: "Chat assistant that queries and runs operations on Portway endpoin
 MCP Chat connects an AI model to the Portway MCP tools. The model selects tools; each call goes through the regular API with authentication, rate limiting and environment scoping. Responses are streamed.
 
 :::info
-MCP Chat requires `Mcp:Enabled: true` and at least one endpoint with `"Mcp": { "Exposed": true }`.
+MCP Chat requires `PORTWAY_MCP_ENABLED=true` and at least one endpoint with `"Mcp": { "Exposed": true }`.
 :::
 
 ## Enable chat
 
-Setting `Mcp:ChatEnabled: true` in `appsettings.json` enables the Chat UI and the `/_/api/mcp/chat` SSE endpoint.
+The variable `PORTWAY_MCP_CHAT_ENABLED=true` enables the Chat UI and the `/_/api/mcp/chat` SSE endpoint. The same settings in `appsettings.json`:
 
 ```json
 "Mcp": {

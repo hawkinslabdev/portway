@@ -11,7 +11,7 @@ Install Portway with Docker, on Linux or on Windows Server: [Install](/guide/ins
 
 ## 2. Record the access token
 
-If the console is enabled (`Console:Enabled`, default `true`): the first start creates no token. Tokens are created in the console under **Access Tokens** and are displayed once.
+If the console is enabled (`PORTWAY_CONSOLE_ENABLED`, default `true`): the first start creates no token. Tokens are created in the console under **Access Tokens** and are displayed once.
 
 If the console is disabled: the first start generates a full-access token and writes it to `tokens/{SERVER_NAME}.txt`:
 
@@ -41,7 +41,7 @@ Environments and endpoints are configured in the console or in files. The consol
 
 **Console**: **Environments → Add Environment**. The form sets the name (e.g. `prod`), server name and connection string, and adds the name to the routable environments.
 
-**Files**: `AllowedEnvironments` in the global file defines the routable environments:
+**Files**: the `AllowedEnvironments` list in the global file defines the routable environments:
 
 ```json [environments/settings.json]
 {

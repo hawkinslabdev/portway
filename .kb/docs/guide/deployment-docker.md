@@ -66,7 +66,7 @@ volumes:
 |---|---|
 | `PORTWAY_ENCRYPTION_KEY` | Encrypts secrets in environment settings. Required. |
 | `PORTWAY_PUBLIC_ORIGINS` | Allows console access from these external origins. |
-| `PORTWAY_SECURE_COOKIES` | Marks console cookies as secure. `true` requires TLS in front of the container. |
+| `PORTWAY_SECURE_COOKIES` | Marks console cookies as secure. The value `true` requires TLS in front of the container. |
 
 All `PORTWAY_*` variables: [Environment variables](/reference/app-settings#environment-variables).
 
@@ -88,7 +88,7 @@ The first start creates `tokens/`, `log/` and `auth.db`. Checks:
 
 | Port | Variable | Serves |
 |---|---|---|
-| `8080` | `PORTWAY_PORT_API` | API, `/docs`, `/mcp`, `/health`. `/_/*` returns `404` |
+| `8080` | `PORTWAY_PORT_API` | API, `/docs`, `/mcp`, `/health`. The path `/_/*` returns `404` |
 | `8081` | `PORTWAY_PORT_CONSOLE` | Console and every API path |
 
 The compose file publishes the console port on `127.0.0.1`. A reverse proxy or a private network provides remote console access. If both variables are set to the same port: one listener serves the API and the console.
@@ -107,7 +107,7 @@ Portway reloads endpoint and environment files on change. Other configuration ch
 
 An environment variable overrides the same setting in `appsettings.overrides.json`. The console displays that setting as read-only.
 
-`appsettings.overrides.json` accepts a single-file bind mount. Create the file with the content `{}` before the first start: Docker creates a directory for a missing bind-mount source.
+The file `appsettings.overrides.json` accepts a single-file bind mount. Create the file with the content `{}` before the first start: Docker creates a directory for a missing bind-mount source.
 
 ## Upgrades
 
@@ -121,9 +121,9 @@ Release notes and backup steps: [Upgrading Portway](/guide/upgrading).
 
 ## TLS
 
-The container serves plain HTTP. TLS terminates at a reverse proxy (Nginx, Traefik, Caddy) or ingress. `PORTWAY_KNOWN_PROXIES` or `PORTWAY_KNOWN_NETWORKS` identifies the proxy ([ForwardedHeaders](/reference/app-settings#forwardedheaders)).
+The container serves plain HTTP. TLS terminates at a reverse proxy (Nginx, Traefik, Caddy) or ingress. The variable `PORTWAY_KNOWN_PROXIES` or `PORTWAY_KNOWN_NETWORKS` identifies the proxy ([ForwardedHeaders](/reference/app-settings#forwardedheaders)).
 
-`PORTWAY_HTTPS_ENABLED=true` requires a Kestrel certificate (`Kestrel__Certificates__Default__Path`).
+HTTPS in the container (`PORTWAY_HTTPS_ENABLED=true`) requires a Kestrel certificate (`Kestrel__Certificates__Default__Path`).
 
 ## Troubleshooting
 

@@ -259,6 +259,8 @@ Any key is set with `__` as separator (e.g. `RateLimiting__IpLimit`). Portway-sp
 | `PORTWAY_TELEMETRY_SERVICE_NAME` | `Telemetry:ServiceName` | `PORTWAY_SERVICE_NAME`, `Telemetry__ServiceName` |
 | `PORTWAY_ALLOWED_HOSTS` | `AllowedHosts` | `AllowedHosts` |
 | `PORTWAY_PATH_BASE` | `PathBase` | `PathBase` |
+| `PORTWAY_CACHING_PROVIDER` | `Caching:Provider` | `Caching__Provider` |
+| `PORTWAY_CACHING_REDIS_CONNECTION_STRING` | `Caching:Redis:ConnectionString` | `Caching__Redis__ConnectionString` |
 | `PORTWAY_PORT_API` | `Hosting:ApiPort` | `Hosting__ApiPort` |
 | `PORTWAY_PORT_CONSOLE` | `Hosting:ConsolePort` | `Hosting__ConsolePort` |
 | `PORTWAY_MAX_CONNECTIONS` | `Kestrel:Limits:MaxConcurrentConnections` | `Kestrel__Limits__MaxConcurrentConnections` |

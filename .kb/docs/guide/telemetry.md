@@ -5,7 +5,7 @@ description: "Publish Portway's traces and metrics to an OTLP collector, or let 
 
 # Telemetry
 
-Portway exports request traces and metrics through one provider, selected with `Telemetry:Provider`. The built-in dashboard is independent of the provider.
+Portway exports request traces and metrics through one provider, selected with `PORTWAY_TELEMETRY_PROVIDER`. The built-in dashboard is independent of the provider.
 
 **Settings → Telemetry** edits these settings. A restart applies them. A setting with a set environment variable is read-only in the console.
 
@@ -111,7 +111,7 @@ Errors caught by Portway's exception handler are recorded on the active span wit
 | `portway.webhook.duplicate.count` | Counter | `{delivery}` | `portway.endpoint`, `portway.webhook.scheme` |
 | `portway.webhook.verification_failed.count` | Counter | `{delivery}` | `portway.endpoint`, `portway.webhook.scheme` |
 
-The `portway.request_source` dimension is `api` for `/api` calls, `ui` for console calls and `other` for the rest. The `portway.endpoint` dimension contains the configured endpoint name with namespace and version for API calls (e.g. `Products`, `CRM/Accounts`, `Inventory/Products@v2`, `composite/SalesOrder`) and is empty for other requests and for paths that match no configured endpoint. `portway.webhook.scheme` is the `Verification` scheme of the webhook id, or `Bearer`. Webhook metrics contain no payload or header values. `http.method` is `OTHER` for methods outside `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `MERGE`, `QUERY`, `HEAD` and `OPTIONS`.
+The `portway.request_source` dimension is `api` for `/api` calls, `ui` for console calls and `other` for the rest. The `portway.endpoint` dimension contains the configured endpoint name with namespace and version for API calls (e.g. `Products`, `CRM/Accounts`, `Inventory/Products@v2`, `composite/SalesOrder`) and is empty for other requests and for paths that match no configured endpoint. The `portway.webhook.scheme` dimension is the `Verification` scheme of the webhook id, or `Bearer`. Webhook metrics contain no payload or header values. The `http.method` dimension is `OTHER` for methods outside `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `MERGE`, `QUERY`, `HEAD` and `OPTIONS`.
 
 ## Docker Compose
 
@@ -170,7 +170,7 @@ For Grafana Alloy or the Grafana Agent, set `PORTWAY_TELEMETRY_OTLP_ENDPOINT` to
 
 ## Windows Server and IIS
 
-`appsettings.Production.json` overrides `appsettings.json`:
+The file `appsettings.Production.json` overrides `appsettings.json`:
 
 ```json [appsettings.Production.json]
 {

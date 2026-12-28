@@ -114,7 +114,7 @@ If-Match: "33a64df5..."
 
 `If-Match: *` requires an existing record. Composite and webhook endpoints have no `GET` and return `412` for every `If-Match`. Portway detects changes made outside Portway after the cached response expires ([Caching](/reference/caching)).
 
-Multiple instances require `Caching:ProviderType: Redis` for `Idempotency-Key` and `If-Match`.
+Multiple instances require `PORTWAY_CACHING_PROVIDER=Redis` for `Idempotency-Key` and `If-Match`.
 
 ## MERGE and method translation
 

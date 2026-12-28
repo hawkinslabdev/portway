@@ -17,7 +17,7 @@ Supported providers are:
 The provider is detected from the connection string in the environment's `settings.json`; endpoint configuration is the same for every provider. Provider differences: [SQL Providers](/reference/sql-providers#capabilities).
 
 ::: tip
-`AllowedColumns` defines the exposed columns. Columns outside the list are not returned and not accepted in request bodies. Leave credentials, personal identifiers and internal system fields out of the list, and grant the connection account only the permissions the endpoints use ([SQL Server permissions](/guide/security#sql-server-permissions)).
+The `AllowedColumns` list defines the exposed columns. Columns outside the list are not returned and not accepted in request bodies. Leave credentials, personal identifiers and internal system fields out of the list, and grant the connection account only the permissions the endpoints use ([SQL Server permissions](/guide/security#sql-server-permissions)).
 :::
 
 ## Configuration
@@ -157,7 +157,7 @@ Write operations with business logic, validation or audit logging use a stored p
 }
 ```
 
-The procedure receives the operation as `@Method` (`INSERT`, `UPDATE`, `PATCH`, `DELETE`). `MERGE` requests arrive as `PATCH`:
+The procedure receives the operation as `@Method` (`INSERT`, `UPDATE`, `PATCH`, `DELETE`). The procedure receives `MERGE` requests as `PATCH`:
 
 ```sql
 CREATE PROCEDURE [dbo].[sp_ManageServiceRequests]
@@ -184,7 +184,7 @@ Stored procedures run writes. GET requests query `DatabaseObjectName` through OD
 
 ## Table write mode
 
-`WriteMode: Table` writes to the table without a stored procedure. SQLite endpoints use this mode for writes.
+The setting `WriteMode: Table` writes to the table without a stored procedure. SQLite endpoints use this mode for writes.
 
 ```json
 {
@@ -199,11 +199,11 @@ Stored procedures run writes. GET requests query `DatabaseObjectName` through OD
 
 Portway generates parameterized `INSERT`, `UPDATE` and `DELETE` statements with the OData query compiler. Rules:
 
-* `AllowedColumns` and `PrimaryKey` are required. Without either, Portway refuses every write and logs a configuration error at startup.
+* The properties `AllowedColumns` and `PrimaryKey` are required. Without either, Portway refuses every write and logs a configuration error at startup.
 * A payload field outside `AllowedColumns` rejects the request.
 * Values and keys are converted to the column type from the schema metadata before the statement runs. A value that does not fit a numeric column returns `400 Invalid column value`; a key that does not fit returns `400 Invalid record ID`. Date and time strings are written as date values, in UTC for time-zone-aware columns. SQLite stores date strings as sent.
 * Updates and deletes filter on the primary key. An unmatched key returns `404`.
-* `WriteMode` and `Procedure` are mutually exclusive.
+* The properties `WriteMode` and `Procedure` are mutually exclusive.
 
 Table mode works on every provider. Example: `WMS/Bins` in the SQLite demo environment.
 
@@ -243,7 +243,7 @@ Table-valued functions accept parameters, for queries a view cannot express. The
 }
 ```
 
-Parameter sources are `Path`, `Query` and `Header`. `Header` values are client-supplied; parameters named in `Tenancy` receive the token's [tenant value](/guide/tenant-headers). Example calls:
+Parameter sources are `Path`, `Query` and `Header`. Values from `Header` are client-supplied; parameters named in `Tenancy` receive the token's [tenant value](/guide/tenant-headers). Example calls:
 
 ```http
 GET /api/dev/Departments/5?UserCount=25

@@ -19,7 +19,7 @@ Each endpoint is defined in its own `entity.json`:
 }
 ```
 
-`allowedHosts` must contain the target host of `environments/network-access-policy.json` ([Network access policy](/guide/environments#network-access-policy)). Backends with NTLM authentication (e.g. Exact Globe+, Exact Synergy) require a domain service account ([Deploying on Windows Server](/guide/deployment-windows#3-configure-iis)).
+The `allowedHosts` list in `environments/network-access-policy.json` must contain the target host ([Network access policy](/guide/environments#network-access-policy)). Backends with NTLM authentication (e.g. Exact Globe+, Exact Synergy) require a domain service account ([Deploying on Windows Server](/guide/deployment-windows#3-configure-iis)).
 
 Fallback URLs, retries, response transforms, delete patterns and method translation: [Entity configuration](/reference/entity-config#proxy).
 
@@ -45,7 +45,7 @@ Origin: Portway
 
 ### Endpoint headers
 
-`Headers` in `entity.json` adds headers to every forwarded request. Values replace environment headers and client headers of the same name, and accept a [secret reference](/reference/secrets#secret-store). `Authorization` is allowed. Hop-by-hop, `Host`, `X-Forwarded-*` and `Content-*` names are a load error.
+The `Headers` object in `entity.json` adds headers to every forwarded request. Values replace environment headers and client headers of the same name, and accept a [secret reference](/reference/secrets#secret-store). The `Authorization` header is allowed. Hop-by-hop, `Host`, `X-Forwarded-*` and `Content-*` names are a load error.
 
 ```json
 {
@@ -59,11 +59,11 @@ A secret reference in `Url` or `FallbackUrls` must be a query value. A reference
 
 ### Redirects
 
-A request with a secret reference, or with an environment or endpoint header whose name contains `key`, `token`, `auth`, `secret`, `password` or a similar term, follows redirects to the same host and port, and from `http` to `https` on the same host, for at most 5 hops. Every hop is checked against the network access policy. Any other redirect is returned to the client. Other requests follow redirects to any host that passes the network access policy, and every hop is checked the same way. `303`, and `301` or `302` after a `POST`, continue as `GET` without a body; `307` and `308` resend the method and body.
+A request with a secret reference, or with an environment or endpoint header whose name contains `key`, `token`, `auth`, `secret`, `password` or a similar term, follows redirects to the same host and port, and from `http` to `https` on the same host, for at most 5 hops. Every hop is checked against the network access policy. Any other redirect is returned to the client. Other requests follow redirects to any host that passes the network access policy, and every hop is checked the same way. Status `303`, and `301` or `302` after a `POST`, continue as `GET` without a body; `307` and `308` resend the method and body.
 
 ### OData on proxy endpoints
 
-OData options, `$expand` included, are forwarded as written and never parsed. `$expand` processing applies to [SQL Table and View endpoints](/reference/expand).
+OData options, `$expand` included, are forwarded as written and never parsed. Portway's `$expand` processing applies to [SQL Table and View endpoints](/reference/expand).
 
 The `SupportsOData` flag documents `$select`, `$top` and `$filter` on the endpoint's GET operation. Without it, the operation documents that query parameters are forwarded unchanged.
 

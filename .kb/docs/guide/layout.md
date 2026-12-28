@@ -5,7 +5,7 @@ description: "Each subfolder under endpoints/ corresponds to an endpoint type"
 
 # Routing
 
-Routes are derived from the `endpoints/` folder tree. The first level is the endpoint type. The folder names below it form the namespace, the endpoint name and the [version](/guide/endpoint-versions). `Namespace` in `entity.json` overrides the folder [namespace](/reference/namespaces).
+Routes are derived from the `endpoints/` folder tree. The first level is the endpoint type. The folder names below it form the namespace, the endpoint name and the [version](/guide/endpoint-versions). The `Namespace` property in `entity.json` overrides the folder [namespace](/reference/namespaces).
 
 ## Directory layout
 

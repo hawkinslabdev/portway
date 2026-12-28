@@ -82,4 +82,4 @@ Steps run in order; a failed step stops the composite, and earlier steps are not
 | `401` or `403` from Globe+ | Globe+ rights of the service account; NTLM on the Application Pool |
 | Transaction errors | Globe+ logs; locked records; one `TransactionKey` across all lines |
 | Wrong or missing data | `DatabaseName` and `ServerName` headers in `settings.json` |
-| `http` links with a TLS-terminating proxy | `ForwardedHeaders:KnownProxies` or `KnownNetworks` contains the proxy |
+| `http` links with a TLS-terminating proxy | `PORTWAY_KNOWN_PROXIES` or `PORTWAY_KNOWN_NETWORKS` contains the proxy |

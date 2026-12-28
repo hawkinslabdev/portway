@@ -55,7 +55,7 @@ Gateway files are hidden even when a scope contains them: `auth.db`, `mcp.db`, `
 |---|---|
 | Upload | Saved to disk before the response is sent |
 | Existing name | `409` unless `overwrite=true` |
-| Memory cache | `FileStorage:UseMemoryCache` caches downloaded files; `isInMemoryOnly` in listings is always `false` |
+| Memory cache | The setting `FileStorage:UseMemoryCache` caches downloaded files; `isInMemoryOnly` in listings is always `false` |
 | File id | Encrypted with `PORTWAY_ENCRYPTION_KEY`; rotating the key invalidates issued ids |
 | Modified id | `400` |
 | Id outside the endpoint's directory | `404` |
@@ -92,7 +92,7 @@ Invoke-RestMethod -Method Post -Uri "https://your-api/api/500/files/Documents" `
 
 :::
 
-`-Form` requires PowerShell 7.
+The `-Form` parameter requires PowerShell 7.
 
 ### List files
 
@@ -120,7 +120,7 @@ Authorization: Bearer YOUR_TOKEN
 }
 ```
 
-The list is sorted by file name. `prefix` limits the list to file names that start with the value. `$top` and `$skip` page the list; without `$top` the list contains every file. If more files exist, `nextLink` contains the next page URL. Other `$` options, repeated options and negative values return `400`.
+The list is sorted by file name. The `prefix` parameter limits the list to file names that start with the value. The `$top` and `$skip` options page the list; without `$top` the list contains every file. If more files exist, `nextLink` contains the next page URL. Other `$` options, repeated options and negative values return `400`.
 
 ```http
 GET /api/{env}/files/{EndpointName}/list?$top=50&$skip=50
@@ -158,7 +158,7 @@ Portway accepts the extensions in `AllowedExtensions` and always refuses these e
 The default maximum file size is 50MB (`FileStorage:MaxFileSizeBytes`).
 
 :::info
-File endpoints require the `Authorization` header. `<img src>` and `<embed src>` cannot load files directly; a browser client downloads with `fetch` and an `Authorization` header.
+File endpoints require the `Authorization` header. The attributes `<img src>` and `<embed src>` cannot load files directly; a browser client downloads with `fetch` and an `Authorization` header.
 :::
 
 ## Troubleshooting

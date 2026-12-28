@@ -34,7 +34,7 @@ Bearer token on every request:
 Authorization: Bearer your_token_here
 ```
 
-Unauthenticated paths: `/health`, `/health/live` and the Prometheus scrape path. `/health/details` requires a token ([Health checks](/reference/health-checks)). Token scopes: [Authentication](/reference/api-auth).
+Unauthenticated paths: `/health`, `/health/live` and the Prometheus scrape path. `/health/details` requires a token with full access or the scope `health/details` ([Health checks](/reference/health-checks)). Token scopes: [Authentication](/reference/api-auth).
 
 ## Response codes
 
