@@ -163,6 +163,11 @@ public static partial class WebUiEndpointExtensions
     private static readonly Regex LogLinePattern = new(
         @"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{2}:\d{2}) \[(\w{3,})\] (.*)$", RegexOptions.Compiled);
 
+    private static readonly Regex OneTimePassword = new(@"(?<=with one-time password )\S+(?=;)", RegexOptions.Compiled);
+
+    private static string JoinMessage(List<string> parts) =>
+        OneTimePassword.Replace(string.Join("\n", parts).TrimEnd(), "[hidden]");
+
     /// <summary>Parses every entry in the given Serilog files, multi-line messages joined.</summary>
     public static async Task<List<(string Timestamp, string Level, string Message)>> ReadLogEntriesAsync(IEnumerable<string> files)
     {
@@ -182,7 +187,7 @@ public static partial class WebUiEndpointExtensions
                     if (m.Success)
                     {
                         if (ts != null)
-                            entries.Add((ts, lvl ?? "INF", string.Join("\n", msgParts).TrimEnd()));
+                            entries.Add((ts, lvl ?? "INF", JoinMessage(msgParts)));
                         ts = m.Groups[1].Value;
                         lvl = m.Groups[2].Value.ToUpperInvariant();
                         msgParts = [m.Groups[3].Value];
@@ -193,7 +198,7 @@ public static partial class WebUiEndpointExtensions
                     }
                 }
                 if (ts != null)
-                    entries.Add((ts, lvl ?? "INF", string.Join("\n", msgParts).TrimEnd()));
+                    entries.Add((ts, lvl ?? "INF", JoinMessage(msgParts)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Debug(ex, "Skipping inaccessible log file: {File}", file); }
         }
