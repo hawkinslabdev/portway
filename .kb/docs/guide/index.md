@@ -29,13 +29,11 @@ Every Portway installation is configured with three parts:
 
 ## Next steps
 
-Install Portway and add a first endpoint, or explore the live demo.
+Install Portway and add a first endpoint.
 
-::: cards 3
+::: cards 2
 - [Install Portway](/guide/getting-started)
   Docker, Linux or Windows Server, up to the first API call.
 - [Your first endpoint](/guide/endpoints-sql)
   Expose a table, view or stored procedure.
-- [Live demo](https://portway-demo.melosso.com/)
-  Example SQL and proxy endpoints.
 :::
