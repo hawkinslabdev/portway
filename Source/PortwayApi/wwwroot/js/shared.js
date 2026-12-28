@@ -86,6 +86,47 @@ function trackUnsavedChanges(check) {
     });
 }
 
+const _pageTitle = document.title;
+
+function setPageEntity(name) {
+    document.title = name ? `${name} · ${_pageTitle}` : _pageTitle;
+}
+
+let _isAdministrator = false;
+
+async function loadRole() {
+    try {
+        _isAdministrator = (await api('/_/api/users/me', { silent: true })).role === 'administrator';
+    } catch (e) {}
+    document.body.classList.toggle('is-admin', _isAdministrator);
+}
+
+// the server refuses viewer writes, so viewers get the same form without editing
+function lockForViewer(root) {
+    if (_isAdministrator) return;
+    root.querySelectorAll('input, select, textarea, button:not(.accordion-trigger)').forEach((el) => {
+        el.disabled = true;
+    });
+}
+
+function offerStaleEdit(message, edit, reload) {
+    AlertDialog.show({
+        title: 'Changed since you opened it',
+        description: message,
+        actionLabel: 'Copy my edit and reload',
+        cancelLabel: 'Stay here',
+        onConfirm: async () => {
+            try {
+                await navigator.clipboard.writeText(edit);
+            } catch (e) {
+                toast('Copy failed. Copy your edit by hand, then reload.', 'error');
+                return;
+            }
+            reload();
+        }
+    });
+}
+
 const RECENT_DAYS = 7;
 
 function isRecent(iso) {

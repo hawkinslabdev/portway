@@ -25,6 +25,8 @@
 
             document.body.classList.add('drawer-open');
 
+            this._opener = document.activeElement;
+            this._setPageInert(drawer);
             this._trapFocus(drawer);
         },
 
@@ -62,6 +64,8 @@
             const openDrawers = document.querySelectorAll('.drawer-backdrop.open');
             if (openDrawers.length === 0) {
                 document.body.classList.remove('drawer-open');
+                this._setPageInert(null);
+                this._opener?.focus({ preventScroll: true });
             }
 
             if (this._closeCallbacks[drawerId]) {
@@ -125,7 +129,27 @@
             return html;
         },
 
+        _setPageInert: function (drawer) {
+            document.querySelectorAll('main, aside').forEach((el) => {
+                el.inert = !!drawer && !el.contains(drawer);
+            });
+        },
+
+        _describe: function (drawer) {
+            drawer.setAttribute('role', 'dialog');
+            drawer.setAttribute('aria-modal', 'true');
+            const title = drawer.querySelector('.drawer-title');
+            if (title && !drawer.hasAttribute('aria-labelledby')) {
+                title.id ||= drawer.id + 'Title';
+                drawer.setAttribute('aria-labelledby', title.id);
+            }
+            const close = drawer.querySelector('.drawer-header [data-drawer-close]');
+            if (close && !close.hasAttribute('aria-label')) close.setAttribute('aria-label', 'Close');
+        },
+
         init: function () {
+            document.querySelectorAll('.drawer').forEach((drawer) => this._describe(drawer));
+
             document.addEventListener('click', (e) => {
                 const backdrop = e.target.closest('[data-drawer-backdrop]');
                 if (backdrop) {
@@ -143,13 +167,7 @@
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     const openDrawer = document.querySelector('.drawer.open');
-                    if (openDrawer) {
-                        const drawerId = openDrawer.id;
-                        const backdrop = document.getElementById(drawerId + 'Backdrop');
-                        if (backdrop && backdrop.classList.contains('open')) {
-                            this.close(drawerId);
-                        }
-                    }
+                    if (openDrawer && !document.getElementById('alertDialogOverlay')) this.close(openDrawer.id);
                 }
             });
         },

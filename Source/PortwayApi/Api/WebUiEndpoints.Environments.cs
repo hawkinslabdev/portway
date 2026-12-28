@@ -123,6 +123,7 @@ public static partial class WebUiEndpointExtensions
             {
                 server_name = envSettings.ServerName,
                 allowed_environments = envSettings.AllowedEnvironments,
+                missing_environments = envSettings.AllowedEnvironments.Where(e => !File.Exists(EnvironmentPath(e, "settings.json"))),
                 last_modified = lastModified
             });
         }).ExcludeFromDescription();

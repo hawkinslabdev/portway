@@ -308,4 +308,63 @@ public partial class WebUiSecurityTests
         Assert.All(created, c => Assert.Equal(HttpStatusCode.OK, c.Status));
         Assert.Equal(10, created.Select(c => c.Body.GetProperty("version").GetString()).Distinct().Count());
     }
+
+    [Fact]
+    public async Task AuthenticationMethod_AllowedEndpoints_AreShownAndSaved()
+    {
+        using var console = await OpenConfigConsoleAsync();
+        var name = console.Tag;
+        object Method(object? allowed, int? id = null) => new { id, type = "ApiKey", name = "X-Key", value = id is null ? "first-value" : null, allowed_endpoints = allowed };
+        async Task<HttpStatusCode> SaveAsync(object? allowed)
+        {
+            var version = (await console.SendAsync("GET", $"/environments/{name}")).Body.GetProperty("version").GetString();
+            return (await console.SendAsync("PUT", $"/environments/{name}", new { version, authentication = new { enabled = true, methods = new[] { Method(allowed, 0) } } })).Status;
+        }
+        JsonNode? Stored() => console.Environment(name)["Authentication"]!["Methods"]![0]!["AllowedEndpoints"];
+
+        await console.SendAsync("POST", "/environments", new { name, server_name = "s", authentication = new { enabled = true, methods = new[] { Method(null) } } });
+        Assert.Null(Stored());
+
+        Assert.Equal(HttpStatusCode.OK, await SaveAsync(new[] { "*" }));
+        Assert.Null(Stored());
+
+        Assert.Equal(HttpStatusCode.BadRequest, await SaveAsync("Orders"));
+        Assert.Equal(HttpStatusCode.BadRequest, await SaveAsync(new[] { " " }));
+
+        Assert.Equal(HttpStatusCode.OK, await SaveAsync(new[] { "Orders" }));
+        Assert.Equal(HttpStatusCode.OK, await SaveAsync(null));
+        Assert.Equal("Orders", Stored()![0]!.GetValue<string>());
+        var shown = (await console.SendAsync("GET", $"/environments/{name}")).Body.GetProperty("authentication").GetProperty("methods")[0];
+        Assert.Equal("Orders", shown.GetProperty("allowed_endpoints")[0].GetString());
+
+        Assert.Equal(HttpStatusCode.OK, await SaveAsync(Array.Empty<string>()));
+        Assert.Empty(Stored()!.AsArray());
+    }
+
+    [Fact]
+    public async Task EnvironmentList_NamesEnvironmentsWithoutSettings()
+    {
+        using var console = await OpenConfigConsoleAsync();
+        await console.SendAsync("POST", "/environments", new { name = console.Tag, server_name = "s" });
+        string[] Missing(JsonElement body) => [.. body.GetProperty("missing_environments").EnumerateArray().Select(e => e.GetString()!)];
+
+        Assert.DoesNotContain(console.Tag, Missing((await console.SendAsync("GET", "/environments")).Body));
+        File.Delete(console.EnvironmentFile(console.Tag));
+        Assert.Contains(console.Tag, Missing((await console.SendAsync("GET", "/environments")).Body));
+    }
+
+    [Fact]
+    public async Task LogEntries_HideTheOneTimePassword()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, "2026-01-01 10:00:00.000 +00:00 [WRN] Created console account admin-1 with one-time password S3cret-Pass; sign in to set a permanent password\n", TestContext.Current.CancellationToken);
+
+            var entry = Assert.Single(await PortwayApi.Endpoints.WebUiEndpointExtensions.ReadLogEntriesAsync([file]));
+
+            Assert.Equal("Created console account admin-1 with one-time password [hidden]; sign in to set a permanent password", entry.Message);
+        }
+        finally { File.Delete(file); }
+    }
 }

@@ -48,11 +48,12 @@ public static partial class WebUiEndpointExtensions
                     algorithm = m.Algorithm,
                     clientId = m.ClientId,
                     introspectionEndpoint = m.IntrospectionEndpoint,
+                    allowed_endpoints = m.AllowedEndpoints,
                     has_value = !string.IsNullOrEmpty(m.Value),
                     has_secret = !string.IsNullOrEmpty(m.Secret),
                     has_client_secret = !string.IsNullOrEmpty(m.ClientSecret)
                 }
-                : (object)new { id, type = m.Type, @in = m.In })
+                : (object)new { id, type = m.Type, @in = m.In, allowed_endpoints = m.AllowedEndpoints })
         };
     }
 
@@ -88,7 +89,9 @@ public static partial class WebUiEndpointExtensions
                     && index >= 0 && index < methods.Count && methods[index].Type.Equals(type, StringComparison.OrdinalIgnoreCase)
                         ? methods[index]
                         : null;
-                var method = MergeMethod(item, type, before);
+                if (!TryReadAllowedEndpoints(item, before, out var allowedEndpoints))
+                    return $"{type}: allowed_endpoints must be an array of endpoint names";
+                var method = MergeMethod(item, type, before, allowedEndpoints);
                 if (MethodError(method) is { } error)
                     return error;
                 merged.Add(method);
@@ -105,7 +108,7 @@ public static partial class WebUiEndpointExtensions
         return null;
     }
 
-    private static AuthenticationMethod MergeMethod(JsonElement sent, string type, AuthenticationMethod? before) => new()
+    private static AuthenticationMethod MergeMethod(JsonElement sent, string type, AuthenticationMethod? before, List<string>? allowedEndpoints) => new()
     {
         Type = type,
         Name = TextOf(sent, "name")?.Trim() ?? "",
@@ -119,8 +122,22 @@ public static partial class WebUiEndpointExtensions
         ClientId = Entered(sent, "clientId"),
         ClientSecret = Entered(sent, "clientSecret") ?? before?.ClientSecret,
         IntrospectionEndpoint = Entered(sent, "introspectionEndpoint"),
-        AllowedEndpoints = before?.AllowedEndpoints
+        AllowedEndpoints = allowedEndpoints
     };
+
+    private static bool TryReadAllowedEndpoints(JsonElement sent, AuthenticationMethod? before, out List<string>? allowed)
+    {
+        allowed = before?.AllowedEndpoints;
+        if (!sent.TryGetProperty("allowed_endpoints", out var list) || list.ValueKind == JsonValueKind.Null)
+            return true;
+        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(e.GetString())))
+            return false;
+
+        List<string> entered = [.. list.EnumerateArray().Select(e => e.GetString()!.Trim())];
+        if (before is not { AllowedEndpoints: null } || entered is not ["*"])
+            allowed = entered;
+        return true;
+    }
 
     private static string? MethodError(AuthenticationMethod method) => method.Type switch
     {
