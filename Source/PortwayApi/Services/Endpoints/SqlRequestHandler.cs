@@ -326,7 +326,7 @@ public sealed partial class SqlRequestHandler
             {
                 // Malformed OData is a client error, not a server fault
                 Log.Warning("Invalid OData query for endpoint {Endpoint}: {Message}", endpointName, odataEx.Message);
-                return PortwayResults.BadRequest(InvalidODataMessage);
+                return PortwayResults.BadRequest(odataEx is ODataFilterException ? odataEx.Message : InvalidODataMessage);
             }
 
             object? cachedResponse = null;
@@ -451,6 +451,10 @@ public sealed partial class SqlRequestHandler
         {
             return ClientTypeMismatch(dbEx, endpointName, InvalidRecordIdMessage);
         }
+        catch (DbException dbEx) when (!string.IsNullOrWhiteSpace(filter) && SqlErrorClassifier.IsFilterError(dbEx))
+        {
+            return ClientTypeMismatch(dbEx, endpointName, InvalidFilterValueMessage);
+        }
         catch (DbException dbEx)
         {
             return MaskedDataError(context, dbEx, endpointName);
@@ -517,6 +521,8 @@ public sealed partial class SqlRequestHandler
     }
 
     internal const string InvalidRecordIdMessage = "Invalid record ID. Use 123, 'ABC' or guid'3f2a...'.";
+
+    internal const string InvalidFilterValueMessage = "Invalid $filter. Check the value types and calculations.";
 
     private const string InvalidColumnValueMessage = "Invalid column value. Check the value types.";
 

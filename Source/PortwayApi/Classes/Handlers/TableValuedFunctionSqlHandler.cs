@@ -141,6 +141,11 @@ public static class TableValuedFunctionSqlHandler
                 PortwayResults.TraceRefOf(request.HttpContext), endpoint.DatabaseObjectName, SqlErrorClassifier.DescribeForLog(dbEx), dbEx.Message);
             return (false, PortwayResults.ServiceUnavailable(request.HttpContext, "Database unavailable. Retry later."), null);
         }
+        catch (System.Data.Common.DbException dbEx) when (!string.IsNullOrWhiteSpace(odataParams.GetValueOrDefault("filter")) && SqlErrorClassifier.IsFilterError(dbEx))
+        {
+            Log.Warning("Invalid filter for TVF {FunctionName} ({Detail})", endpoint.DatabaseObjectName, SqlErrorClassifier.DescribeForLog(dbEx));
+            return (false, PortwayResults.BadRequest(PortwayApi.Services.SqlRequestHandler.InvalidFilterValueMessage), null);
+        }
         catch (System.Data.Common.DbException dbEx)
         {
             Log.Error(dbEx, "Database error executing TVF {FunctionName} ({Detail}): {ErrorMessage}",
@@ -163,7 +168,7 @@ public static class TableValuedFunctionSqlHandler
         catch (Exception ex) when (ex is Microsoft.OData.ODataException or NotSupportedException)
         {
             Log.Warning("Invalid OData query for TVF {FunctionName}: {Message}", endpoint.DatabaseObjectName, ex.Message);
-            return (false, PortwayResults.BadRequest("Invalid OData query. Check $filter, $select and $orderby syntax."), null);
+            return (false, PortwayResults.BadRequest(ex is ODataFilterException ? ex.Message : "Invalid OData query. Check $filter, $select and $orderby syntax."), null);
         }
         catch (Exception ex)
         {
