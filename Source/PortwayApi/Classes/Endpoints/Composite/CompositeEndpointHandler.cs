@@ -90,6 +90,13 @@ public sealed class CompositeEndpointHandler
                 return PortwayResults.MinimalError("Invalid request format", StatusCodes.Status400BadRequest);
             }
 
+            foreach (var step in compositeDefinition.Steps)
+            {
+                if (step.IsArray && !string.IsNullOrEmpty(step.ArrayProperty)
+                    && requestData is JsonObject body && body[step.ArrayProperty] is JsonArray items && items.Count > step.MaxItems)
+                    return PortwayResults.MinimalError($"Property '{step.ArrayProperty}' has {items.Count} items. The maximum is {step.MaxItems}.", StatusCodes.Status400BadRequest);
+            }
+
             // Create execution context and result container
             var executionContext = new ExecutionContext();
             var result = new CompositeResult();

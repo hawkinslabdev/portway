@@ -120,6 +120,7 @@ public sealed partial class DynamicEndpointDocumentFilter
                             requestSchema.Properties[step.ArrayProperty] = new OpenApiSchema
                             {
                                 Type = JsonSchemaType.Array,
+                                MaxItems = step.MaxItems,
                                 Items = new OpenApiSchema { Type = JsonSchemaType.Object },
                                 Description = $"Array of items for {step.Name} step"
                             };
