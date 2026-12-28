@@ -165,6 +165,30 @@ public class UrlValidatorTests : IDisposable
         Assert.IsType<UnauthorizedAccessException>(ex.InnerException);
     }
 
+    [Theory]
+    [InlineData(true, "erp.test")]
+    [InlineData(false, "localhost", "127.0.0.1")]
+    [InlineData(false, "a.test", "b.test", "c.test")]
+    public void ShortAllowlist_WarnsAboutAddedMachineAddresses(bool warns, params string[] hosts)
+    {
+        File.WriteAllText(_configPath, JsonSerializer.Serialize(new { AllowedHosts = hosts }));
+        var output = new StringWriter();
+        var before = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(new WriterSink(output)).CreateLogger();
+        try { _ = new UrlValidator(_configPath); }
+        finally { Serilog.Log.Logger = before; }
+
+        Assert.Equal(warns, output.ToString().Contains("has fewer than three entries"));
+    }
+
+    private sealed class WriterSink(StringWriter output) : Serilog.Core.ILogEventSink
+    {
+        public void Emit(Serilog.Events.LogEvent logEvent)
+        {
+            lock (output) output.WriteLine(logEvent.MessageTemplate.Text);
+        }
+    }
+
     [Fact]
     public async Task EmptyBlockedRanges_UseTheDefaultRanges()
     {

@@ -41,6 +41,9 @@ public class UrlValidator
         // Only add discovered hosts if no hosts are specified in config
         if (_allowedHosts.Count <= 2) // default localhost hosts
         {
+            if (_allowedHosts.Any(h => h is not ("localhost" or "127.0.0.1")))
+                Log.Warning("allowedHosts in {Path} has fewer than three entries, so the addresses of this machine are also allowed. A later release applies the list exactly as written. Add every host you need", configPath);
+
             _allowedHosts = _allowedHosts.Concat(DiscoverAllowedHosts())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
