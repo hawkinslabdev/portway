@@ -151,7 +151,7 @@ public class UrlValidator
         try
         {
             var uri = new Uri(url);
-            string host = uri.Host.Split(':')[0];
+            string host = uri.HostNameType == UriHostNameType.IPv6 ? uri.DnsSafeHost : uri.Host;
 
             Log.Debug("Validating URL: {Url}", UrlRedaction.Redact(url));
             Log.Debug("Host to validate: {Host}", host);

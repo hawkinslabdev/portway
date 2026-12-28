@@ -50,6 +50,16 @@ public class UrlValidatorTests : IDisposable
         Assert.True(validator.IsUrlSafe("https://myhost.test/"));
     }
 
+    [Theory]
+    [InlineData("http://[::1]:8080/", true)]
+    [InlineData("http://[0:0:0:0:0:0:0:1]/", true)]
+    [InlineData("http://[::2]/", false)]
+    public void IsUrlSafe_Ipv6Literal_MatchesAllowlist(string url, bool expected)
+    {
+        var validator = CreateValidator(["::1", "_noop1_", "_noop2_"]);
+        Assert.Equal(expected, validator.IsUrlSafe(url));
+    }
+
     [Fact]
     public void IsUrlSafe_HostCaseInsensitive_ReturnsTrue()
     {
