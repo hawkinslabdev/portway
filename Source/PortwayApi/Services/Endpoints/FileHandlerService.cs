@@ -14,6 +14,8 @@ public class FileHandlerService : IDisposable
 {
     private readonly IOptionsMonitor<FileStorageOptions> _optionsMonitor;
     private readonly CacheManager _cacheManager;
+    private readonly TimeProvider _time;
+    internal static readonly DateTimeOffset LegacyFileIdEnd = new(2027, 7, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly ConcurrentDictionary<string, byte[]> _memoryCache = new();
     private readonly ConcurrentDictionary<string, DateTime> _lastAccessTimes = new();
     private readonly CancellationTokenSource _shutdown = new();
@@ -33,8 +35,9 @@ public class FileHandlerService : IDisposable
     /// </summary>
     internal long MeasuredMemoryUsage => _memoryCache.Values.Sum(b => (long)b.Length);
 
-    public FileHandlerService(IOptionsMonitor<FileStorageOptions> optionsMonitor, CacheManager cacheManager, Serilog.ILogger logger)
+    public FileHandlerService(IOptionsMonitor<FileStorageOptions> optionsMonitor, CacheManager cacheManager, Serilog.ILogger logger, TimeProvider? timeProvider = null)
     {
+        _time = timeProvider ?? TimeProvider.System;
         _optionsMonitor = optionsMonitor;
         var options = optionsMonitor.CurrentValue;
         _cacheManager = cacheManager;
@@ -599,6 +602,15 @@ public class FileHandlerService : IDisposable
                     return false;
                 }
 
+                if (_time.GetUtcNow() >= LegacyFileIdEnd)
+                {
+                    Log.Warning("Refused a file ID in the former format for environment {Environment}. List the files to get current IDs", rawEnv);
+                    environment = string.Empty;
+                    filename = string.Empty;
+                    return false;
+                }
+
+                Log.Warning("A client in environment {Environment} uses a file ID in the former format. These IDs stop working on {End:yyyy-MM-dd}. List the files to get current IDs", rawEnv, LegacyFileIdEnd);
                 environment = rawEnv;
                 filename = rawFile;
                 return true;
