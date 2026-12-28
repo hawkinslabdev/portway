@@ -384,6 +384,35 @@ public abstract class ProviderHttpParityTests<TFixture> : ApiTestBase, IDisposab
     }
 
     [DockerFact]
+    public async Task InvalidFilterCalculation_ReturnsBadRequest()
+    {
+        foreach (var filter in new[] { "Id div 0 eq 1", "Id mod 0 eq 1", "Name add 1 eq 2", "Name mul 2 gt 1", "-Name eq 1", "Id add 'x' eq 1" })
+        {
+            var (status, body) = await Send(HttpMethod.Get, Url("Int", $"?$filter={filter}"));
+            Assert.True(status == HttpStatusCode.BadRequest, $"{filter}: {status} {body}");
+            Assert.Contains("$filter contains a", body);
+        }
+
+        foreach (var filter in new[] { "Id div (Id sub Id) eq 1", "Id eq 'abc'", "Id add 9223372036854775807 gt 1", "substring(Name,-5) eq 'a'", "year(Name) eq 2020" })
+        {
+            var (status, body) = await Send(HttpMethod.Get, Url("Int", $"?$count=true&$filter={filter}"));
+            Assert.True(status is HttpStatusCode.BadRequest or HttpStatusCode.OK, $"{filter}: {status} {body}");
+        }
+    }
+
+    [DockerFact]
+    public async Task InList_MaximumLength_ReturnsRowsWithinTimeLimit()
+    {
+        var list = string.Join(',', Enumerable.Range(1, 2001));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var (status, body) = await Send(HttpMethod.Get, Url("Int", $"?$filter=Id in ({list[..list.LastIndexOf(',')]})"));
+
+        Assert.True(status == HttpStatusCode.OK, body);
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), $"{started.Elapsed}");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Get, Url("Int", $"?$filter=Id in ({list})"))).Status);
+    }
+
+    [DockerFact]
     public async Task QuotedDate_MatchesTextAndDateColumns()
     {
         Assert.SkipWhen(_fixture.ProviderType == SqlProviderType.Sqlite, "sqlite has no date column type");

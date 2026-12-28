@@ -61,7 +61,7 @@ public sealed class ApiHostFixture : IDisposable
     public Mock<SqlMetadataService> SqlMetadataService { get; private set; } = null!;
     public WebApplicationFactory<Program>? Factory { get; private set; }
 
-    internal void EnsureStarted(int connectTimeoutSeconds, bool mcpEnabled)
+    internal void EnsureStarted(int connectTimeoutSeconds, bool mcpEnabled, bool healthMonitor)
     {
         if (Factory is not null)
             return;
@@ -94,6 +94,10 @@ public sealed class ApiHostFixture : IDisposable
 
                 builder.ConfigureTestServices(services =>
                 {
+                    // Health probes call the proxy targets that tests replace with stubs
+                    if (!healthMonitor)
+                        services.Remove(services.Single(d => d.ImplementationFactory?.Method.ReturnType == typeof(PortwayApi.Services.HealthRefreshService)));
+
                     // Isolate SQLite databases per test class to prevent file-lock races
                     services.AddDbContext<PortwayApi.Auth.AuthDbContext>(opts =>
                         opts.UseSqlite($"Data Source={AuthDbPath}"),
@@ -152,11 +156,11 @@ public class ApiTestBase : IDisposable, IClassFixture<ApiHostFixture>
     {
     }
 
-    protected ApiTestBase(int connectTimeoutSeconds, bool mcpEnabled = false)
+    protected ApiTestBase(int connectTimeoutSeconds, bool mcpEnabled = false, bool healthMonitor = false)
     {
         var host = TestContext.Current.GetFixture<ApiHostFixture>().GetAwaiter().GetResult()
             ?? throw new InvalidOperationException($"{GetType().Name} has no {nameof(ApiHostFixture)}");
-        host.EnsureStarted(connectTimeoutSeconds, mcpEnabled);
+        host.EnsureStarted(connectTimeoutSeconds, mcpEnabled, healthMonitor);
 
         _mockEnvironmentSettingsProvider = host.EnvironmentSettingsProvider;
         _mockUrlValidator = host.UrlValidator;

@@ -1,7 +1,9 @@
 namespace PortwayApi.Endpoints;
 
 using PortwayApi.Auth;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,24 +15,97 @@ using Serilog;
 
 public static partial class WebUiEndpointExtensions
 {
-    private static readonly SemaphoreSlim EnvironmentListLock = new(1, 1);
+    private static Task WriteSettingsFileAsync(string path, string json) =>
+        AtomicFile.WriteAllTextAsync(path, json.EndsWith('\n') ? json : json + "\n");
 
-    // environment list edits read AllowedEnvironments and rewrite environments/settings.json, so two at once lose one
-    private static async ValueTask<object?> SerializeEnvironmentListEdit(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    private static string EnvironmentPath(params string[] parts) =>
+        Path.Combine([Directory.GetCurrentDirectory(), "environments", .. parts]);
+
+    private static bool IsEnvironmentName(string name) => name.Length <= MaxNameLength && EnvironmentNamePattern().IsMatch(name);
+
+    private static async Task WriteEnvironmentListAsync(EnvironmentSettings settings, string serverName, IEnumerable<string> allowed)
     {
-        await EnvironmentListLock.WaitAsync(context.HttpContext.RequestAborted);
+        var path = EnvironmentPath("settings.json");
+        var root = File.Exists(path) ? TryParseObject(await File.ReadAllTextAsync(path)) ?? [] : [];
+        if (root["Environment"] is not JsonObject environment)
+            root["Environment"] = environment = [];
+        environment["ServerName"] = serverName;
+        environment["AllowedEnvironments"] = new JsonArray([.. allowed.Select(e => (JsonNode?)e)]);
+        await WriteSettingsFileAsync(path, root.ToJsonString(SharedJsonOptions.Indented));
+        settings.Reload();
+    }
+
+    // secrets are saved by their own routes, so the form ignores them
+    private static string FormVersion(string content)
+    {
+        if (TryParseObject(content) is not { } settings)
+            return ContentVersion(content);
+        settings.Remove("Secrets");
+        return ContentVersion(settings.ToJsonString());
+    }
+
+    private static bool TryReadHeaders(JsonElement body, [NotNullWhen(true)] out JsonObject? headers)
+    {
+        headers = [];
+        if (!body.TryGetProperty("headers", out var sent))
+            return true;
+        if (sent.ValueKind != JsonValueKind.Object || sent.EnumerateObject().Any(h => h.Value.ValueKind != JsonValueKind.String))
+        {
+            headers = null;
+            return false;
+        }
+        foreach (var header in sent.EnumerateObject())
+            headers[header.Name] = header.Value.GetString();
+        return true;
+    }
+
+    private static string? SettingsError(string raw)
+    {
         try
         {
-            return await next(context);
+            if (JsonNode.Parse(raw) is not JsonObject root)
+                return "settings.json must be a JSON object";
+            if (!root.ContainsKey("ConnectionString") && !root.ContainsKey("ServerName") && !root.ContainsKey("Headers"))
+                return "JSON must contain at least one of: ConnectionString, ServerName, Headers";
+            JsonSerializer.Deserialize<EnvironmentConfig>(raw);
+            return null;
         }
-        finally
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            EnvironmentListLock.Release();
+            return $"Invalid JSON: {ex.Message}";
         }
     }
 
-    private static Task WriteSettingsFileAsync(string path, string json) =>
-        AtomicFile.WriteAllTextAsync(path, json.EndsWith('\n') ? json : json + "\n");
+    // endpoint files and tokens refer to an environment by name
+    private static async Task<int> RenameEnvironmentInEndpointsAsync(IServiceProvider services, string name, string newName)
+    {
+        var root = Path.Combine(Directory.GetCurrentDirectory(), "endpoints");
+        var changed = 0;
+        foreach (var file in Directory.Exists(root) ? Directory.GetFiles(root, "entity.json", SearchOption.AllDirectories) : [])
+        {
+            var json = await File.ReadAllTextAsync(file);
+            if (TryParseObject(json) is not { } entity
+                || entity.FirstOrDefault(p => p.Key.Equals("AllowedEnvironments", StringComparison.OrdinalIgnoreCase)).Value is not JsonArray allowed)
+                continue;
+
+            var at = Enumerable.Range(0, allowed.Count).Where(i => allowed[i] is JsonValue v && v.TryGetValue<string>(out var e) && e.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (at.Count == 0)
+                continue;
+
+            foreach (var i in at)
+                allowed[i] = newName;
+            var format = FormatOf(json);
+            var updated = KeepInlineValues(entity.ToJsonString(format), json, format);
+            Services.Configuration.ConfigBackupService.Backup(file);
+            await AtomicFile.WriteAllTextAsync(file, json.EndsWith('\n') ? updated + "\n" : updated);
+            changed++;
+        }
+
+        if (changed > 0)
+            foreach (var type in ConsoleTypes.Values.Where(t => t != EndpointType.Composite))
+                ReloadEndpoints(services, type);
+        return changed;
+    }
 
     private static void MapEnvironmentRoutes(WebApplication app, PortwayApi.Services.Configuration.ConfigAuditService configAudit)
     {
@@ -48,6 +123,7 @@ public static partial class WebUiEndpointExtensions
             {
                 server_name = envSettings.ServerName,
                 allowed_environments = envSettings.AllowedEnvironments,
+                missing_environments = envSettings.AllowedEnvironments.Where(e => !File.Exists(EnvironmentPath(e, "settings.json"))),
                 last_modified = lastModified
             });
         }).ExcludeFromDescription();
@@ -55,28 +131,28 @@ public static partial class WebUiEndpointExtensions
         // Environment CRUD
         app.MapPut("/_/api/environments/settings", async (HttpContext context) =>
         {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            var body = BodyOf(context);
             var envSettings = app.Services.GetRequiredService<EnvironmentSettings>();
-            var globalPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", "settings.json");
+            var allowedEnvs = envSettings.AllowedEnvironments;
+            if (body.TryGetProperty("allowed_environments", out var sent))
+            {
+                if (sent.ValueKind != JsonValueKind.Array || sent.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String || !IsEnvironmentName(e.GetString()!)))
+                    return PortwayResults.MinimalError("allowed_environments must contain valid environment names", 400);
+                allowedEnvs = [.. sent.EnumerateArray().Select(e => e.GetString()!).Distinct(StringComparer.OrdinalIgnoreCase)];
+                if (allowedEnvs.Count == 0)
+                    return PortwayResults.MinimalError("allowed_environments must contain at least one environment", 400);
+            }
 
-            var serverName = body.TryGetProperty("server_name", out var sn) && sn.ValueKind == JsonValueKind.String
-                ? sn.GetString() ?? envSettings.ServerName : envSettings.ServerName;
-            var allowedEnvs = body.TryGetProperty("allowed_environments", out var ae) && ae.ValueKind == JsonValueKind.Array
-                ? ae.EnumerateArray().Select(e => e.GetString() ?? "").Where(e => !string.IsNullOrEmpty(e)).ToList()
-                : envSettings.AllowedEnvironments;
-
-            var backupPath = Services.Configuration.ConfigBackupService.Backup(globalPath);
-            var model = new { Environment = new { ServerName = serverName, AllowedEnvironments = allowedEnvs } };
-            await WriteSettingsFileAsync(globalPath, JsonSerializer.Serialize(model, SharedJsonOptions.Indented));
-            envSettings.Reload();
+            var backupPath = Services.Configuration.ConfigBackupService.Backup(EnvironmentPath("settings.json"));
+            await WriteEnvironmentListAsync(envSettings, TextOf(body, "server_name") ?? envSettings.ServerName, allowedEnvs);
             Audit(context, "update", "environment-settings", "environments/settings.json", null, backupPath);
             return Results.Ok(new { ok = true });
-        }).AddEndpointFilter(SerializeEnvironmentListEdit).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         app.MapGet("/_/api/environments/{name}", (string name, HttpContext context) =>
         {
             var isAdministrator = context.Items[SignedInRoleKey] as string == AdminUserRoles.Administrator;
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
             var envPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", name, "settings.json");
@@ -95,14 +171,17 @@ public static partial class WebUiEndpointExtensions
             try
             {
                 var json = File.ReadAllText(envPath);
+                if (TryParseObject(json) is not { } settings)
+                    return PortwayResults.MinimalError("settings.json is not a JSON object. Correct the file on disk.", 422);
+
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
-                var cs = root.TryGetProperty("ConnectionString", out var csEl) ? csEl.GetString() : null;
-                var sn = root.TryGetProperty("ServerName", out var snEl) ? snEl.GetString() : null;
+                var cs = TextOf(root, "ConnectionString");
+                var sn = TextOf(root, "ServerName");
                 var hdrs = new Dictionary<string, string>();
                 if (root.TryGetProperty("Headers", out var hEl) && hEl.ValueKind == JsonValueKind.Object)
                     foreach (var h in hEl.EnumerateObject())
-                        hdrs[h.Name] = h.Value.GetString() ?? "";
+                        hdrs[h.Name] = TextOf(hEl, h.Name) ?? "";
                 var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(envPath), TimeSpan.Zero).ToUnixTimeSeconds();
                 var isEncrypted = cs != null && cs.StartsWith("PWENC:");
                 var secretNames = root.TryGetProperty("Secrets", out var secretsEl) && secretsEl.ValueKind == JsonValueKind.Object
@@ -118,12 +197,15 @@ public static partial class WebUiEndpointExtensions
                     connection_string = isEncrypted || !isAdministrator ? null : cs,
                     connection_string_encrypted = isEncrypted,
                     headers = isAdministrator ? hdrs : hdrs.ToDictionary(h => h.Key, _ => "Set"),
+                    authentication = DescribeAuthentication(settings, isAdministrator),
+                    version = FormVersion(json),
                     last_modified = lastMod
                 });
             }
             catch (Exception ex)
             {
-                return PortwayResults.MinimalError($"Failed to read settings: {ex.Message}", 500);
+                Log.Error(ex, "Reading environment {Name} failed", name);
+                return PortwayResults.MinimalServerError(context);
             }
         }).ExcludeFromDescription();
 
@@ -132,7 +214,7 @@ public static partial class WebUiEndpointExtensions
             if (context.Items[SignedInRoleKey] as string != AdminUserRoles.Administrator)
                 return PortwayResults.MinimalError("This action needs an administrator account", 403);
 
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
             var envPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", name, "settings.json");
@@ -143,7 +225,7 @@ public static partial class WebUiEndpointExtensions
             {
                 var raw = File.ReadAllText(envPath);
                 var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(envPath), TimeSpan.Zero).ToUnixTimeSeconds();
-                return Results.Json(new { content = raw, last_modified = lastMod });
+                return Results.Json(new { content = raw, last_modified = lastMod, version = ContentVersion(raw) });
             }
             catch (Exception ex)
             {
@@ -154,77 +236,73 @@ public static partial class WebUiEndpointExtensions
 
         app.MapPut("/_/api/environments/{name}/raw", async (string name, HttpContext context) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            var body = BodyOf(context);
             if (!body.TryGetProperty("content", out var contentEl) || contentEl.ValueKind != JsonValueKind.String)
                 return PortwayResults.MinimalError("content field required", 400);
 
             var raw = contentEl.GetString() ?? "";
-            JsonElement root;
-            try
-            {
-                using var testDoc = JsonDocument.Parse(raw);
-                root = testDoc.RootElement.Clone();
-                if (!root.TryGetProperty("ConnectionString", out _) &&
-                    !root.TryGetProperty("ServerName", out _) &&
-                    !root.TryGetProperty("Headers", out _))
-                    return PortwayResults.MinimalError("JSON must contain at least one of: ConnectionString, ServerName, Headers", 400);
-            }
-            catch (JsonException ex)
-            {
-                return PortwayResults.MinimalError($"Invalid JSON: {ex.Message}", 400);
-            }
+            if (SettingsError(raw) is { } settingsError)
+                return PortwayResults.MinimalError(settingsError, 400);
+
+            var envPath = EnvironmentPath(name, "settings.json");
+            var existing = File.Exists(envPath) ? await File.ReadAllTextAsync(envPath) : null;
+            if (StaleEdit(body, existing is null ? null : ContentVersion(existing), "environment") is { } stale)
+                return stale;
+            if (existing is null && !app.Services.GetRequiredService<EnvironmentSettings>().IsEnvironmentAllowed(name))
+                return PortwayResults.MinimalError("Environment not found", 404);
 
             // raw saves never bypass encryption, unless the file opts out
-            if (System.Text.Json.Nodes.JsonNode.Parse(raw) is System.Text.Json.Nodes.JsonObject rawObject && EncryptAtRest(rawObject))
+            if (JsonNode.Parse(raw) is JsonObject rawObject && EncryptAtRest(rawObject))
                 raw = rawObject.ToJsonString(SharedJsonOptions.Indented);
+            if (!raw.EndsWith('\n'))
+                raw += "\n";
 
-            var envPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", name, "settings.json");
             Directory.CreateDirectory(Path.GetDirectoryName(envPath)!);
             var backupPath = Services.Configuration.ConfigBackupService.Backup(envPath);
             await WriteSettingsFileAsync(envPath, raw);
             Audit(context, "update-raw", "environment", name, null, backupPath);
             var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(envPath), TimeSpan.Zero).ToUnixTimeSeconds();
-            return Results.Ok(new { ok = true, last_modified = lastMod });
-        }).ExcludeFromDescription();
+            return Results.Ok(new { ok = true, last_modified = lastMod, version = ContentVersion(raw) });
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         app.MapPut("/_/api/environments/{name}/secrets/{secret}", async (string name, string secret, HttpContext context) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name) || !SecretReference.IsValidName(secret))
+            if (!IsEnvironmentName(name) || !SecretReference.IsValidName(secret))
                 return PortwayResults.MinimalError("Invalid environment or secret name", 400);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            if (!body.TryGetProperty("value", out var valueEl) || valueEl.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(valueEl.GetString()))
+            var body = BodyOf(context);
+            if (Entered(body, "value") is not { } value)
                 return PortwayResults.MinimalError("A secret value is required", 400);
 
             return await EditSecretsAsync(context, name, secret, secrets =>
             {
                 RemoveSecret(secrets, secret);
-                secrets[secret] = valueEl.GetString();
+                secrets[secret] = value;
                 return true;
             }, "set-secret");
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         app.MapDelete("/_/api/environments/{name}/secrets/{secret}", async (string name, string secret, HttpContext context) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name) || !SecretReference.IsValidName(secret))
+            if (!IsEnvironmentName(name) || !SecretReference.IsValidName(secret))
                 return PortwayResults.MinimalError("Invalid environment or secret name", 400);
 
             return await EditSecretsAsync(context, name, secret, secrets => RemoveSecret(secrets, secret), "delete-secret");
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
-        async Task<IResult> EditSecretsAsync(HttpContext context, string name, string secret, Func<System.Text.Json.Nodes.JsonObject, bool> edit, string action)
+        async Task<IResult> EditSecretsAsync(HttpContext context, string name, string secret, Func<JsonObject, bool> edit, string action)
         {
             var envPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", name, "settings.json");
             if (!File.Exists(envPath))
                 return PortwayResults.MinimalError("Environment not found", 404);
 
-            if (System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(envPath)) is not System.Text.Json.Nodes.JsonObject settings)
+            if (TryParseObject(await File.ReadAllTextAsync(envPath)) is not { } settings)
                 return PortwayResults.MinimalError("settings.json is not a JSON object", 400);
 
-            var secrets = settings["Secrets"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
+            var secrets = settings["Secrets"] as JsonObject ?? new JsonObject();
             settings["Secrets"] = secrets;
             if (!edit(secrets))
                 return PortwayResults.MinimalError("Secret not found", 404);
@@ -241,7 +319,7 @@ public static partial class WebUiEndpointExtensions
 
         app.MapPost("/_/api/environments/{name}/test", async (string name) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
             var envPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", name, "settings.json");
@@ -275,160 +353,141 @@ public static partial class WebUiEndpointExtensions
 
         app.MapPost("/_/api/environments", async (HttpContext context) =>
         {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            var name = body.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var body = BodyOf(context);
+            var name = TextOf(body, "name") ?? "";
             var envSettings = app.Services.GetRequiredService<EnvironmentSettings>();
-            var globalPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", "settings.json");
 
-            if (!EnvironmentNamePattern().IsMatch(name))
-                return PortwayResults.MinimalError("Invalid environment name. Use only letters, numbers, hyphens, and underscores.", 400);
-            if (envSettings.AllowedEnvironments.Contains(name, StringComparer.OrdinalIgnoreCase))
+            if (!IsEnvironmentName(name))
+                return PortwayResults.MinimalError($"Invalid environment name. Use only letters, numbers, hyphens, and underscores, up to {MaxNameLength} characters.", 400);
+            if (envSettings.IsEnvironmentAllowed(name))
                 return PortwayResults.MinimalError("Environment already exists", 409);
 
-            var envDir = Path.Combine(Directory.GetCurrentDirectory(), "environments", name);
-            var envSettingsPath = Path.Combine(envDir, "settings.json");
-            Directory.CreateDirectory(envDir);
+            var envSettingsPath = EnvironmentPath(name, "settings.json");
+            var useExisting = IsTrue(body, "use_existing");
+            if (File.Exists(envSettingsPath) && !useExisting)
+                return PortwayResults.MinimalError($"Files of an earlier environment {name} exist. Use them, or pick another name.", 409, "use_existing");
 
-            var serverName = body.TryGetProperty("server_name", out var sn) && sn.ValueKind == JsonValueKind.String
-                ? sn.GetString() ?? envSettings.ServerName : envSettings.ServerName;
-            var connStr = body.TryGetProperty("connection_string", out var cs) && cs.ValueKind == JsonValueKind.String
-                ? cs.GetString() ?? "" : "";
-            var headers = new Dictionary<string, string>();
-            if (body.TryGetProperty("headers", out var hdrs) && hdrs.ValueKind == JsonValueKind.Object)
-                foreach (var h in hdrs.EnumerateObject())
-                    headers[h.Name] = h.Value.GetString() ?? "";
+            if (!File.Exists(envSettingsPath))
+            {
+                if (!TryReadHeaders(body, out var headers))
+                    return PortwayResults.MinimalError("Header values must be text", 400);
 
-            var encryptedCs = !string.IsNullOrEmpty(connStr)
-                ? SettingsEncryptionHelper.Encrypt(connStr) : "";
-            var envModel = new { ConnectionString = encryptedCs, ServerName = serverName, Headers = headers };
-            await WriteSettingsFileAsync(envSettingsPath,
-                JsonSerializer.Serialize(envModel, SharedJsonOptions.Indented));
+                var model = new JsonObject
+                {
+                    ["ConnectionString"] = TextOf(body, "connection_string") ?? "",
+                    ["ServerName"] = TextOf(body, "server_name") ?? envSettings.ServerName,
+                    ["Headers"] = headers
+                };
+                if (ApplyAuthentication(model, body) is { } authError)
+                    return PortwayResults.MinimalError(authError, 400);
+                EncryptAtRest(model);
+                Directory.CreateDirectory(EnvironmentPath(name));
+                await WriteSettingsFileAsync(envSettingsPath, model.ToJsonString(SharedJsonOptions.Indented));
+            }
 
-            var newAllowed = envSettings.AllowedEnvironments;
-            newAllowed.Add(name);
-            var globalModel = new { Environment = new { ServerName = envSettings.ServerName, AllowedEnvironments = newAllowed } };
-            await WriteSettingsFileAsync(globalPath,
-                JsonSerializer.Serialize(globalModel, SharedJsonOptions.Indented));
-            envSettings.Reload();
+            await WriteEnvironmentListAsync(envSettings, envSettings.ServerName, envSettings.AllowedEnvironments.Append(name));
             Audit(context, "create", "environment", name);
             return Results.Json(new { ok = true, name }, statusCode: 201);
-        }).AddEndpointFilter(SerializeEnvironmentListEdit).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         app.MapPut("/_/api/environments/{name}", async (string name, HttpContext context) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
-            var envDir = Path.Combine(Directory.GetCurrentDirectory(), "environments", name);
-            var envSettingsPath = Path.Combine(envDir, "settings.json");
-            var existingJson = File.Exists(envSettingsPath) ? File.ReadAllText(envSettingsPath) : "{}";
-            JsonElement existing;
-            try { existing = JsonDocument.Parse(existingJson).RootElement.Clone(); }
-            catch { existing = JsonDocument.Parse("{}").RootElement.Clone(); }
+            var body = BodyOf(context);
+            var envSettingsPath = EnvironmentPath(name, "settings.json");
+            var existing = File.Exists(envSettingsPath) ? await File.ReadAllTextAsync(envSettingsPath) : null;
+            if (existing is null && !app.Services.GetRequiredService<EnvironmentSettings>().IsEnvironmentAllowed(name))
+                return PortwayResults.MinimalError("Environment not found", 404);
+            if (StaleEdit(body, existing is null ? null : FormVersion(existing), "environment") is { } stale)
+                return stale;
+            if (TryParseObject(existing ?? "{}") is not { } settings)
+                return PortwayResults.MinimalError("settings.json is not a JSON object. Correct the file on disk.", 409);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            var serverName = body.TryGetProperty("server_name", out var sn) && sn.ValueKind == JsonValueKind.String
-                ? sn.GetString()
-                : (existing.TryGetProperty("ServerName", out var esn) ? esn.GetString() : null);
+            if (!TryReadHeaders(body, out var headers))
+                return PortwayResults.MinimalError("Header values must be text", 400);
+            if (ApplyAuthentication(settings, body) is { } authError)
+                return PortwayResults.MinimalError(authError, 400);
 
-            // Honor the file's Encrypt opt-out so UI saves keep dev environments plaintext
-            bool encryptOptOut = existing.TryGetProperty("Encrypt", out var encEl) && encEl.ValueKind == JsonValueKind.False;
+            if (Entered(body, "connection_string") is { } connectionString)
+                settings["ConnectionString"] = connectionString;
+            else if (!settings.ContainsKey("ConnectionString"))
+                settings["ConnectionString"] = "";
+            if (TextOf(body, "server_name") is { } serverName)
+                settings["ServerName"] = serverName;
+            if (body.TryGetProperty("headers", out _) || !settings.ContainsKey("Headers"))
+                settings["Headers"] = headers;
+            EncryptAtRest(settings);
 
-            var existingCs = existing.TryGetProperty("ConnectionString", out var ecs) ? ecs.GetString() ?? "" : "";
-            string newCs;
-            if (body.TryGetProperty("connection_string", out var cs) && cs.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrEmpty(cs.GetString()))
-                newCs = encryptOptOut ? cs.GetString()! : SettingsEncryptionHelper.Encrypt(cs.GetString()!);
-            else
-                newCs = existingCs;
-
-            var headers = new Dictionary<string, string>();
-            if (body.TryGetProperty("headers", out var hdrs) && hdrs.ValueKind == JsonValueKind.Object)
-                foreach (var h in hdrs.EnumerateObject())
-                    headers[h.Name] = h.Value.GetString() ?? "";
-            else if (existing.TryGetProperty("Headers", out var ehdrs) && ehdrs.ValueKind == JsonValueKind.Object)
-                foreach (var h in ehdrs.EnumerateObject())
-                    headers[h.Name] = h.Value.GetString() ?? "";
-
-            Directory.CreateDirectory(envDir);
+            Directory.CreateDirectory(EnvironmentPath(name));
             var backupPath = Services.Configuration.ConfigBackupService.Backup(envSettingsPath);
-
-            // keep every field the edit form does not manage, Secrets included
-            var envModel = new Dictionary<string, object?>();
-            if (existing.ValueKind == JsonValueKind.Object)
-                foreach (var property in existing.EnumerateObject())
-                    envModel[property.Name] = JsonSerializer.Deserialize<object>(property.Value.GetRawText());
-            envModel["ConnectionString"] = newCs;
-            envModel["ServerName"] = serverName;
-            envModel["Headers"] = headers;
-
-            await WriteSettingsFileAsync(envSettingsPath,
-                JsonSerializer.Serialize(envModel, SharedJsonOptions.Indented));
+            var saved = settings.ToJsonString(SharedJsonOptions.Indented);
+            await WriteSettingsFileAsync(envSettingsPath, saved);
             Audit(context, "update", "environment", name, null, backupPath);
             var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(envSettingsPath), TimeSpan.Zero).ToUnixTimeSeconds();
-            return Results.Ok(new { ok = true, last_modified = lastMod });
-        }).ExcludeFromDescription();
+            return Results.Ok(new { ok = true, last_modified = lastMod, version = FormVersion(saved) });
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
-        app.MapMethods("/_/api/environments/{name}", ["PATCH"], async (string name, HttpContext context) =>
+        app.MapMethods("/_/api/environments/{name}", ["PATCH"], async (string name, HttpContext context, TokenService tokenService) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            var newName = body.TryGetProperty("new_name", out var nn) ? nn.GetString()?.Trim() ?? "" : "";
-            if (!EnvironmentNamePattern().IsMatch(newName))
+            var body = BodyOf(context);
+            var newName = TextOf(body, "new_name")?.Trim() ?? "";
+            if (!IsEnvironmentName(newName))
                 return PortwayResults.MinimalError("Invalid new name", 400);
 
             var envSettings = app.Services.GetRequiredService<EnvironmentSettings>();
-            var globalPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", "settings.json");
-            var oldDir = Path.Combine(Directory.GetCurrentDirectory(), "environments", name);
-            var newDir = Path.Combine(Directory.GetCurrentDirectory(), "environments", newName);
+            var oldDir = EnvironmentPath(name);
+            var newDir = EnvironmentPath(newName);
+            var caseOnly = newName.Equals(name, StringComparison.OrdinalIgnoreCase);
 
-            if (!envSettings.AllowedEnvironments.Contains(name, StringComparer.OrdinalIgnoreCase))
+            if (!envSettings.IsEnvironmentAllowed(name))
                 return PortwayResults.MinimalError("Environment not found", 404);
-            if (envSettings.AllowedEnvironments.Contains(newName, StringComparer.OrdinalIgnoreCase))
+            if (newName == name || (!caseOnly && envSettings.IsEnvironmentAllowed(newName)))
                 return PortwayResults.MinimalError("An environment with that name already exists", 409);
+            if (!caseOnly && Directory.Exists(newDir))
+                return PortwayResults.MinimalError($"Files of an earlier environment {newName} exist. Pick another name.", 409);
 
             if (Directory.Exists(oldDir)) Directory.Move(oldDir, newDir);
 
-            var newAllowed = envSettings.AllowedEnvironments
-                .Select(e => e.Equals(name, StringComparison.OrdinalIgnoreCase) ? newName : e).ToList();
-            var globalModel = new { Environment = new { ServerName = envSettings.ServerName, AllowedEnvironments = newAllowed } };
-            await WriteSettingsFileAsync(globalPath, JsonSerializer.Serialize(globalModel, SharedJsonOptions.Indented));
-            envSettings.Reload();
+            await WriteEnvironmentListAsync(envSettings, envSettings.ServerName,
+                envSettings.AllowedEnvironments.Select(e => e.Equals(name, StringComparison.OrdinalIgnoreCase) ? newName : e));
+            var endpoints = await RenameEnvironmentInEndpointsAsync(app.Services, name, newName);
+            var tokens = await tokenService.RenameEnvironmentAsync(name, newName);
 
-            Audit(context, "rename", "environment", $"{name} -> {newName}");
-            return Results.Ok(new { ok = true, name = newName });
-        }).AddEndpointFilter(SerializeEnvironmentListEdit).ExcludeFromDescription();
+            Audit(context, "rename", "environment", $"{name} -> {newName}", $"{endpoints} endpoints and {tokens} tokens updated");
+            return Results.Ok(new { ok = true, name = newName, endpoints, tokens });
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         app.MapDelete("/_/api/environments/{name}", async (string name, HttpRequest request) =>
         {
-            if (!EnvironmentNamePattern().IsMatch(name))
+            if (!IsEnvironmentName(name))
                 return PortwayResults.MinimalError("Invalid environment name", 400);
 
             var envSettings = app.Services.GetRequiredService<EnvironmentSettings>();
-            var globalPath = Path.Combine(Directory.GetCurrentDirectory(), "environments", "settings.json");
-            var envDir = Path.Combine(Directory.GetCurrentDirectory(), "environments", name);
+            if (!envSettings.IsEnvironmentAllowed(name))
+                return PortwayResults.MinimalError("Environment not found", 404);
+
+            var envDir = EnvironmentPath(name);
             var deleteFiles = request.Query["delete_files"] == "true";
-            var newAllowed = envSettings.AllowedEnvironments
-                .Where(e => !e.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-            var backupPath = Services.Configuration.ConfigBackupService.Backup(Path.Combine(envDir, "settings.json"));
-            var globalModel = new { Environment = new { ServerName = envSettings.ServerName, AllowedEnvironments = newAllowed } };
-            await WriteSettingsFileAsync(globalPath,
-                JsonSerializer.Serialize(globalModel, SharedJsonOptions.Indented));
-            envSettings.Reload();
+            var backupPath = Services.Configuration.ConfigBackupService.Backup(EnvironmentPath(name, "settings.json"));
+            await WriteEnvironmentListAsync(envSettings, envSettings.ServerName,
+                envSettings.AllowedEnvironments.Where(e => !e.Equals(name, StringComparison.OrdinalIgnoreCase)));
             if (deleteFiles && Directory.Exists(envDir))
                 Directory.Delete(envDir, true);
             Audit(request.HttpContext, "delete", "environment", name, deleteFiles ? "files deleted" : "files kept", backupPath);
             return Results.Ok(new { ok = true });
-        }).AddEndpointFilter(SerializeEnvironmentListEdit).ExcludeFromDescription();
+        }).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
     }
 
     [GeneratedRegex(@"^[a-zA-Z0-9_-]+$")]
     private static partial Regex EnvironmentNamePattern();
 
-    private static bool RemoveSecret(System.Text.Json.Nodes.JsonObject secrets, string secret)
+    private static bool RemoveSecret(JsonObject secrets, string secret)
     {
         var existing = secrets.Select(p => p.Key).Where(k => k.Equals(secret, StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (var key in existing)
@@ -436,15 +495,15 @@ public static partial class WebUiEndpointExtensions
         return existing.Count > 0;
     }
 
-    internal static bool EncryptAtRest(System.Text.Json.Nodes.JsonObject settings)
+    internal static bool EncryptAtRest(JsonObject settings)
     {
         // secret values are encrypted even when the file opts out
         var changed = false;
-        if (settings["Secrets"] is System.Text.Json.Nodes.JsonObject secretValues)
+        if (settings["Secrets"] is JsonObject secretValues)
         {
             foreach (var (key, value) in secretValues.ToList())
             {
-                if (value is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) && !SettingsEncryptionHelper.IsEncrypted(text))
+                if (value is JsonValue v && v.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) && !SettingsEncryptionHelper.IsEncrypted(text))
                 {
                     secretValues[key] = SettingsEncryptionHelper.Encrypt(text);
                     changed = true;
@@ -452,16 +511,33 @@ public static partial class WebUiEndpointExtensions
             }
         }
 
-        if (settings["Encrypt"] is System.Text.Json.Nodes.JsonValue optOut && optOut.TryGetValue<bool>(out var encrypt) && !encrypt)
+        if (settings["Encrypt"] is JsonValue optOut && optOut.TryGetValue<bool>(out var encrypt) && !encrypt)
             return changed;
 
-        if (settings["ConnectionString"] is System.Text.Json.Nodes.JsonValue cs && cs.TryGetValue<string>(out var connection)
+        if (settings["ConnectionString"] is JsonValue cs && cs.TryGetValue<string>(out var connection)
             && !string.IsNullOrEmpty(connection) && !SettingsEncryptionHelper.IsEncrypted(connection))
         {
             settings["ConnectionString"] = SettingsEncryptionHelper.Encrypt(connection);
             changed = true;
         }
 
+        if (settings["Headers"] is JsonObject headers)
+            foreach (var name in headers.Select(h => h.Key).Where(HeaderPolicy.IsSensitiveName).ToList())
+                changed |= EncryptText(headers, name);
+
+        if (settings["Authentication"]?["Methods"] is JsonArray methods)
+            foreach (var method in methods.OfType<JsonObject>())
+                foreach (var name in (string[])["Value", "Secret", "ClientSecret"])
+                    changed |= EncryptText(method, name);
+
         return changed;
+    }
+
+    private static bool EncryptText(JsonObject parent, string name)
+    {
+        if (parent[name] is not JsonValue value || !value.TryGetValue<string>(out var text) || string.IsNullOrWhiteSpace(text) || SettingsEncryptionHelper.IsEncrypted(text))
+            return false;
+        parent[name] = SettingsEncryptionHelper.Encrypt(text);
+        return true;
     }
 }

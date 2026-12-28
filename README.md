@@ -11,7 +11,6 @@ Portway is an open source API gateway.
 
 - Documentation: [Github Pages](https://melosso.github.io/portway)
 - Deploy: [Install Portway](https://melosso.github.io/portway/guide/install/)
-- Demo: [Visit Instance](https://portway-demo.melosso.com/)
 
 Built for databases, internal services and webhooks. Configuration is easy and file-based. Built in options: caching, audit logging, MCP, OData, Azure Key Vault secrets, rate limiting, and Prometheus or OTLP metrics.
 
@@ -53,6 +52,8 @@ curl -H "Authorization: Bearer YOUR_TOKEN_HERE" https://your-host/api/{env}/{end
 Portway is an MCP server over HTTP at `/mcp`. Endpoints with MCP enabled are tools for any MCP client. MCP is enabled per endpoint. Each tool call uses the client's own token and environment scope.
 
 The [security guide](https://melosso.github.io/portway/guide/security) and [MCP guide](https://melosso.github.io/portway/guide/mcp) describe tokens, scopes and client setup.
+
+![A brief preview of Portway](.github/images/portway.gif)
 
 ---
 

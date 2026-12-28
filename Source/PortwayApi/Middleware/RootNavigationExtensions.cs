@@ -63,6 +63,8 @@ public static class RootNavigationExtensions
                     var pb = context.Request.PathBase.Value ?? "";
                     var html = await File.ReadAllTextAsync(filePath);
                     html = html.Replace("<head>", $"<head>\n  <base href=\"{pb}/\">\n  <script>window.PortwayBase=\"{pb}\";</script>");
+                    var promo = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(app.Configuration["Console:Customization:PromoText"] ?? "");
+                    html = html.Replace("data-promo=\"\"", $"data-promo=\"{promo}\"");
                     context.Response.ContentType = "text/html; charset=utf-8";
                     await context.Response.WriteAsync(CspNonce.Apply(html, context));
                     return;

@@ -42,7 +42,7 @@
                 </svg>
                 <span class="ep-btn-text">Refresh</span>
             </button>
-            <button class="btn btn-primary" data-on="click:openCreateDrawer">
+            <button class="btn btn-primary admin-only" data-on="click:openCreateDrawer">
                 <svg
                     width="13"
                     height="13"
@@ -113,7 +113,7 @@
 <div class="drawer-backdrop" id="deliveriesBackdrop" data-drawer-backdrop="deliveriesDrawer"></div>
 <div class="drawer drawer-wide" id="deliveriesDrawer" aria-labelledby="deliveriesTitle">
     <div class="drawer-header">
-        <h3 class="drawer-title" id="deliveriesTitle">Deliveries</h3>
+        <h2 class="drawer-title" id="deliveriesTitle">Deliveries</h2>
         <button class="btn btn-ghost btn-sm" data-drawer-close="deliveriesDrawer" aria-label="Close">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
         </button>
@@ -131,7 +131,7 @@
 <div class="drawer-backdrop" id="createBackdrop" data-drawer-backdrop="createDrawer"></div>
 <div class="drawer" id="createDrawer">
     <div class="drawer-header">
-        <h3 class="drawer-title">Add Endpoint</h3>
+        <h2 class="drawer-title">Add Endpoint</h2>
         <button class="btn btn-ghost btn-sm" data-drawer-close="createDrawer">
             <svg
                 width="16"
@@ -148,7 +148,7 @@
             </svg>
         </button>
     </div>
-    <div class="drawer-body">
+    <div class="drawer-body" data-on="input:Drawer.markDirty" data-args='["createDrawer"]'>
         <div style="display:flex;gap:0.375rem;flex-wrap:wrap;margin-bottom:0rem" id="createTypePicker"></div>
 
         <div id="createForm" class="ep-form"></div>
@@ -342,7 +342,7 @@ function renderList() {
         `<div style="padding:1.75rem 1.5rem;display:flex;flex-direction:column;gap:0.6rem">` +
           `<div style="font-size:0.82rem;font-weight:500;color:hsl(var(--foreground))">No endpoints configured</div>` +
           `<div style="font-size:0.76rem;color:hsl(var(--muted-foreground));line-height:1.5">` +
-            `Add an <code style="font-size:0.73rem;background:hsl(var(--muted));padding:0.1em 0.35em;border-radius:var(--nav-radius)">entity.json</code> ` +
+            `<span class="admin-only">Select Add endpoint. </span>Files work too: add an <code style="font-size:0.73rem;background:hsl(var(--muted));padding:0.1em 0.35em;border-radius:var(--nav-radius)">entity.json</code> ` +
             `file to the <code style="font-size:0.73rem;background:hsl(var(--muted));padding:0.1em 0.35em;border-radius:var(--nav-radius)">endpoints/</code> directory.` +
           `</div>` +
           `<pre style="font-size:0.72rem;color:hsl(var(--muted-foreground));line-height:1.6;margin:0.25rem 0 0;` +
@@ -376,14 +376,17 @@ function renderList() {
       const isActive = current?.type === r.type && current?.base === r.base;
       const retired = r.versions.every(v => v.deprecated);
       const versions = r.versions.length > 1 ? r.versions.map(v => v.version ?? 'v1').join(' · ') : '';
-      html += `<div class="ep-list-item ${isActive ? 'active' : ''}${retired ? ' is-deprecated' : ''}" data-on="click:trySelect" data-args="${actionArgs(r.type, latest.name)}" title="${esc(typeCfg?.label ?? r.type)}">
+      html += `<button type="button" class="ep-list-item ${isActive ? 'active' : ''}${retired ? ' is-deprecated' : ''}" data-on="click:trySelect" data-args="${actionArgs(r.type, latest.name)}"${isActive ? ' aria-current="true"' : ''}>
         <span class="ep-type-dot ${typeCfg?.dotClass ?? ''}"></span>
         <span class="ep-list-name">${esc(r.leaf)}</span>
         ${versions ? `<span class="ep-list-versions">${esc(versions)}</span>` : ''}
-      </div>`;
+        ${_activeTab === 'all' ? `<span class="ep-list-type">${esc(typeCfg?.label ?? r.type)}</span>` : ''}
+      </button>`;
     }
   }
+  const hadFocus = scroll.contains(document.activeElement);
   scroll.innerHTML = html;
+  if (hadFocus) scroll.querySelector('.ep-list-item.active')?.focus({ preventScroll: true });
 }
 
 function baseName(item) {
@@ -417,6 +420,7 @@ function clearSelection() {
   _detailData = null;
   _dirty = false;
   _renaming = false;
+  setPageEntity(null);
   document.getElementById('epDetail').innerHTML = `<div class="ep-empty">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
       <span>Select an endpoint</span>
@@ -450,6 +454,7 @@ async function selectEndpoint(type, name, scroll = true, history_ = 'push') {
   _detailData = null;
   _confirmingDelete = false;
   _renaming = false;
+  setPageEntity(name);
   renderList();
   syncSplit();
   const hash = selectionHash(type, name);
@@ -499,18 +504,18 @@ function renderDetail() {
       <span class="ep-type-dot ${typeCfg?.dotClass ?? ''}"></span>
       ${nameDisplay}
       ${_renaming ? '' : `<div class="actions">
-        ${version ? '' : `<button class="btn btn-outline btn-sm" data-on="click:startRename" data-tooltip="Rename endpoint name">
+        ${version ? '' : `<button class="btn btn-outline btn-sm admin-only" data-on="click:startRename" data-tooltip="Rename endpoint name">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Rename
         </button>`}
         <button class="btn btn-outline btn-sm" data-on="click:toggleRawMode">
           ${_rawMode ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Structured' : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Raw JSON'}
         </button>
-        ${isWebhook ? `<button class="btn btn-outline btn-sm" data-on="click:openDeliveries" data-tooltip="Latest stored deliveries">
+        ${isWebhook ? `<button class="btn btn-outline btn-sm admin-only" data-on="click:openDeliveries" data-tooltip="Latest stored deliveries">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
           Deliveries
         </button>` : ''}
-        <button class="btn btn-outline btn-sm" data-on="click:startDelete" style="color:hsl(var(--destructive-text));border-color:hsl(var(--destructive)/0.4)" data-tooltip="Delete endpoint permanently">
+        <button class="btn btn-outline btn-sm admin-only" data-on="click:startDelete" style="color:hsl(var(--destructive-text));border-color:hsl(var(--destructive)/0.4)" data-tooltip="Delete endpoint permanently">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
           Delete
         </button>
@@ -520,7 +525,7 @@ function renderDetail() {
     <div class="ep-detail-body" id="epDetailBody">
       ${_rawMode ? renderRawForm(raw) : renderStructuredForm(type, content)}
     </div>
-    <div class="ep-save-bar" style="padding:0.75rem 1rem;display:flex;gap:0.5rem;justify-content:flex-end;align-items:center;flex-shrink:0">
+    <div class="ep-save-bar admin-only">
       <span id="epDirty" class="ep-dirty" role="status" ${_dirty ? '' : 'hidden'}>Unsaved changes</span>
       <button class="btn btn-outline btn-sm" data-on="click:reloadDetail">Discard</button>
       <button id="epSaveBtn" class="btn btn-primary btn-sm" data-on="click:saveEndpoint">
@@ -529,6 +534,7 @@ function renderDetail() {
       </button>
     </div>`;
   if (isWebhook && !_rawMode) wireWebhookForm();
+  lockForViewer(document.getElementById('epDetailBody'));
 }
 
 async function openDeliveries() {
@@ -638,7 +644,7 @@ function renderVersionBar(type) {
   return `<div class="ep-version-bar">
     <div class="ep-version-chips" role="group" aria-label="Versions">
       ${chips}
-      ${type === 'webhook' ? '' : `<button type="button" class="ep-version-chip ep-version-add" data-on="click:createVersion" data-tooltip="Copy ${esc(version)} into the next version">
+      ${type === 'webhook' ? '' : `<button type="button" class="ep-version-chip ep-version-add admin-only" data-on="click:createVersion" data-tooltip="Copy ${esc(version)} into the next version">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Version
       </button>`}
@@ -772,7 +778,7 @@ function fieldMcp(c) {
     + `<div class="mcp-only">
       ${fieldText('mcpInstruction', 'MCP instruction', c.Mcp?.Instruction ?? '', 'e.g. Use for open orders only', { hint: 'Tells the assistant when to use this endpoint' })}
       ${fieldMethods(c.Mcp?.AllowedMethods ?? [], 'mcpMethodPicker', 'MCP methods', false)}
-      <div class="field-help">Empty allows the first endpoint method only.</div>
+      <div class="field-help">If none is selected, MCP uses the endpoint's first method.</div>
     </div>`;
 }
 
@@ -820,18 +826,6 @@ function toggleMethod(btn) {
   if (form && btn.parentElement.id === 'methodPicker') form.dataset.writes = String(hasWrite(readMethods('methodPicker')));
 }
 
-function fieldKV(id, label, obj) {
-  const rows = Object.entries(obj ?? {}).map(([k, v]) => kvRow(k, v)).join('');
-  return `<div class="field">
-    <label class="field-label">${label}</label>
-    <div class="kv-editor" id="${id}">${rows}</div>
-    <button type="button" class="ep-add-row" data-on="click:addKvRow" data-args="${actionArgs(id)}">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      Add row
-    </button>
-  </div>`;
-}
-
 function fieldTextarea(id, label, value, minHeight = '80px', isCode = false) {
   return `<div class="field">
     <label class="field-label" for="${id}">${label}</label>
@@ -859,7 +853,7 @@ function kvRow(k = '', v = '', keyLabel = 'Key', valueLabel = 'Value') {
   return `<div class="ep-kv-row">
     <input type="text" class="input input-mono" placeholder="${esc(keyLabel)}" aria-label="${esc(keyLabel)}" value="${esc(k)}" data-on="input:markDirty">
     <input type="text" class="input input-mono" placeholder="${esc(valueLabel)}" aria-label="${esc(valueLabel)}" value="${esc(v)}" data-on="input:markDirty">
-    <button type="button" class="btn btn-ghost btn-icon" data-on="click:removeClosest click:markDirty" data-args='[{"ref":"this"}, ".ep-kv-row"]' title="Remove">
+    <button type="button" class="btn btn-ghost btn-icon" data-on="click:removeClosest click:markDirty" data-args='[{"ref":"this"}, ".ep-kv-row"]' title="Remove" aria-label="Remove ${esc(keyLabel)} ${esc(k)}">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
   </div>`;
@@ -1052,7 +1046,7 @@ function fieldDocumentation(c) {
 function renderSqlForm(c) {
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Database Object</h2></div>
+      <div class="card-header"><h3 class="card-title">Database Object</h3></div>
       ${fieldRow(
         fieldText('objectName', 'Object Name', c.DatabaseObjectName ?? '', 'e.g. Items', { mono: true, required: true }),
         fieldText('schema', 'Schema', c.DatabaseSchema ?? '', 'dbo', { mono: true, hint: 'Empty uses the provider default schema' }))}
@@ -1068,13 +1062,13 @@ function renderSqlForm(c) {
       ${fieldColumns('allowedCols', 'Allowed Columns', c.AllowedColumns, 'Add column', 'Column or Column;Alias')}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
       ${fieldMethods(c.AllowedMethods)}
       ${fieldTenancy(c.Tenancy, (c.DatabaseObjectType ?? 'Table') === 'TableValuedFunction' ? 'Parameter' : 'Column')}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
@@ -1098,20 +1092,20 @@ function renderProxyForm(c) {
   const hasCp = !!(cp.ContentType || cp.HttpMethodTranslation || cp.HttpMethodAppendHeaders);
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Target</h2></div>
+      <div class="card-header"><h3 class="card-title">Target</h3></div>
       ${fieldText('url', 'URL', c.Url ?? '', 'https://erp.internal/api/items', { mono: true, required: true, hint: 'Checked against the network access policy on every call' })}
       ${fieldToggle('supportsOData', 'Supports OData queries', c.SupportsOData ?? false)}
       ${fieldToggle('forwardAuthorization', 'Forward Authorization header', c.ForwardAuthorization ?? false)}
       ${fieldColumns('maskFields', 'Masked response fields', c.ResponseTransforms?.Mask, 'Add field', 'e.g. email')}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldMethods(c.Methods ?? c.AllowedMethods)}
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
       ${fieldTenancy(c.Tenancy, 'Upstream header')}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
@@ -1133,23 +1127,23 @@ function renderCompositeForm(c) {
   const cfg = c.CompositeConfig ?? {};
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Target</h2></div>
+      <div class="card-header"><h3 class="card-title">Target</h3></div>
       ${fieldText('url', 'URL', c.Url ?? '', 'https://erp.internal/api', { mono: true, required: true, hint: 'Base URL of the upstream the steps call' })}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldMethods(c.Methods ?? c.AllowedMethods)}
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
     </div>
     ${fieldMetadata(c)}
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Composite Config</h2></div>
+      <div class="card-header"><h3 class="card-title">Composite Config</h3></div>
       ${fieldText('compositeConfigName', 'Name', cfg.Name ?? '', 'e.g. CreateOrder')}
       ${fieldTextarea('compositeConfigDesc', 'Description', cfg.Description ?? '', '60px')}
       ${fieldJson('compositeSteps', 'Steps (JSON)', cfg.Steps ?? [], '160px')}
@@ -1161,7 +1155,7 @@ function renderCompositeForm(c) {
 function renderFileForm(c) {
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Storage</h2></div>
+      <div class="card-header"><h3 class="card-title">Storage</h3></div>
       ${fieldSelect('storageType', 'Storage Type', c.StorageType ?? 'Local', ['Local','AzureBlob','S3'])}
       ${fieldRow(
         fieldText('baseDirectory', 'Base Directory', c.BaseDirectory ?? '', 'e.g. files/documents', { mono: true, required: true }),
@@ -1169,11 +1163,11 @@ function renderFileForm(c) {
       ${fieldFileTenancy(c.Tenancy)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
@@ -1186,18 +1180,18 @@ function renderFileForm(c) {
 function renderStaticForm(c) {
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Content</h2></div>
+      <div class="card-header"><h3 class="card-title">Content</h3></div>
       ${fieldRow(
         fieldText('contentFile', 'Content File', c.ContentFile ?? '', 'e.g. data.json', { mono: true, required: true, hint: 'File in the endpoint folder' }),
         fieldText('contentType', 'Content-Type', c.ContentType ?? 'application/json', 'application/json', { mono: true, required: true }))}
       ${fieldToggle('enableFiltering', 'Enable OData Filtering', c.EnableFiltering ?? false)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
@@ -1209,7 +1203,7 @@ function renderStaticForm(c) {
 function renderWebhookForm(c) {
   return `
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Webhook IDs</h2>
+      <div class="card-header"><h3 class="card-title">Webhook IDs</h3>
         <a class="card-doc" href="https://melosso.github.io/portway/guide/endpoints-webhook" target="_blank" rel="noopener noreferrer" aria-label="Webhook documentation" title="Documentation"></a></div>
       <div class="field-help">Each ID is its own URL. It requires a Portway token or the signature of its verification mode.</div>
       <span class="field-label" id="webhookIds-label">IDs<span class="field-required" aria-hidden="true">*</span></span>
@@ -1221,17 +1215,17 @@ function renderWebhookForm(c) {
       <datalist id="secretNames" data-secret-names></datalist>
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Storage</h2></div>
+      <div class="card-header"><h3 class="card-title">Storage</h3></div>
       ${fieldRow(
         fieldText('objectName', 'Object Name', c.DatabaseObjectName ?? '', 'WebhookData', { mono: true, required: true, hint: 'Table that receives each delivery' }),
         fieldText('schema', 'Schema', c.DatabaseSchema ?? '', 'dbo', { mono: true, hint: 'Empty uses the provider default schema' }))}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Access</h2></div>
+      <div class="card-header"><h3 class="card-title">Access</h3></div>
       ${fieldAllowedEnvs(c.AllowedEnvironments)}
     </div>
     <div class="card">
-      <div class="card-header"><h2 class="card-title">Visibility</h2></div>
+      <div class="card-header"><h3 class="card-title">Visibility</h3></div>
       ${fieldToggle('enabled', 'Enabled', c.Enabled ?? true)}
       ${fieldToggle('hidden', 'Hidden', c.Hidden ?? false)}
       ${fieldMcp(c)}
@@ -1824,20 +1818,24 @@ async function saveEndpoint() {
     if (_rawMode) {
       const raw = document.getElementById('rawContent')?.value ?? '';
       try { JSON.parse(raw); } catch(e) { toast('Invalid JSON: ' + e.message, 'error'); return; }
-      body = { content: raw };
-      showSaveWarnings(await api(`/_/api/endpoints/${type}/${name}?raw=true`, { method: 'PUT', body, success: 'Saved', failure: 'Save failed' }));
+      body = { content: raw, version: _detailData.version };
+      showSaveWarnings(await api(`/_/api/endpoints/${type}/${name}?raw=true`, { method: 'PUT', body, success: 'Saved', failure: 'Save failed', silent: true }));
       _dirty = false; syncDirty();
       await refreshAll();
     } else {
       const errs = validateForm(type);
       if (errs.length) { showFieldErrors(errs); return; }
       const cfg = applyLifecycle(collectFormConfig(type, _detailData.content));
-      body = { content: cfg };
+      body = { content: cfg, version: _detailData.version };
       showSaveWarnings(await api(`/_/api/endpoints/${type}/${name}`, { method: 'PUT', body, success: 'Saved', failure: 'Save failed', silent: true }));
       _dirty = false; syncDirty();
       await refreshAll();
     }
-  } catch(e) { if (!_rawMode) showServerErrors(e); }
+  } catch(e) {
+    if (e.status === 409) offerStaleEdit(e.message, typeof body.content === 'string' ? body.content : JSON.stringify(body.content, null, 2), () => { _dirty = false; reloadDetail(); });
+    else if (_rawMode) toast(e.message, 'error');
+    else showServerErrors(e);
+  }
   finally { saveBtn?.classList.remove('is-loading'); }
 }
 
@@ -1899,15 +1897,22 @@ async function confirmDelete() {
   } catch(e) {}
 }
 
-async function createVersion() {
-  if (!_selected) return;
+let _creatingVersion = false;
+
+function createVersion() {
+  if (!_selected || _creatingVersion) return;
   const { type, name } = _selected;
-  try {
-    const d = await api(`/_/api/endpoints/${type}/versions/${name}`, { method: 'POST', failure: 'Version not created' });
-    toast(`${d.version} created`, 'success');
-    await refreshAll();
-    selectEndpoint(type, d.name);
-  } catch(e) {}
+  confirmNavigate(async () => {
+    if (_creatingVersion) return;
+    _creatingVersion = true;
+    try {
+      const d = await api(`/_/api/endpoints/${type}/versions/${name}`, { method: 'POST', failure: 'Version not created' });
+      toast(`${d.version} created`, 'success');
+      await refreshAll();
+      await selectEndpoint(type, d.name);
+    } catch(e) {}
+    finally { _creatingVersion = false; }
+  });
 }
 
 function startRename() {
@@ -1947,7 +1952,7 @@ function openCreateDrawer() {
 }
 
 async function closeCreateDrawer() {
-  await Drawer.close('createDrawer');
+  await Drawer.close('createDrawer', true);
 }
 
 function renderCreateTypePicker() {
@@ -1964,11 +1969,11 @@ function setCreateType(key) {
 
 function renderCreateForm() {
   let html = `<div class="card">
-    <div class="card-header"><h2 class="card-title">Identity</h2></div>
+    <div class="card-header"><h3 class="card-title">Identity</h3></div>
     ${fieldText('createName', 'Name', '', _createType === 'webhook' ? 'e.g. Hooks/Payments' : 'e.g. Orders', { required: true, hint: 'Letters, numbers, hyphens and underscores. Slashes add a namespace.' })}
   </div>`;
   const access = (methods) => `<div class="card">
-    <div class="card-header"><h2 class="card-title">Access</h2></div>
+    <div class="card-header"><h3 class="card-title">Access</h3></div>
     ${methods ? fieldMethods(['GET'], 'createMethodPicker') : ''}
     ${fieldAllowedEnvs('*')}
   </div>`;
@@ -1976,7 +1981,7 @@ function renderCreateForm() {
   switch(_createType) {
     case 'sql':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Database Object</h2></div>
+        <div class="card-header"><h3 class="card-title">Database Object</h3></div>
         ${fieldText('createObjectName', 'Object Name', '', 'e.g. Items', { mono: true, required: true })}
         ${fieldText('createSchema', 'Schema', '', 'dbo', { mono: true, hint: 'Empty uses the provider default schema' })}
         ${fieldSelect('createObjectType', 'Type', 'Table', ['Table','View','StoredProcedure','TableValuedFunction'])}
@@ -1985,26 +1990,26 @@ function renderCreateForm() {
       break;
     case 'proxy':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Target</h2></div>
+        <div class="card-header"><h3 class="card-title">Target</h3></div>
         ${fieldText('createUrl', 'URL', '', 'https://erp.internal/api/items', { mono: true, required: true, hint: 'Checked against the network access policy on every call' })}
       </div>
       ${access(true)}`;
       break;
     case 'composite':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Target</h2></div>
+        <div class="card-header"><h3 class="card-title">Target</h3></div>
         ${fieldText('createUrl', 'URL', '', 'https://erp.internal/api', { mono: true, required: true, hint: 'Base URL of the upstream the steps call' })}
       </div>
       ${access(true)}
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Steps</h2></div>
+        <div class="card-header"><h3 class="card-title">Steps</h3></div>
         ${fieldJson('createSteps', 'Steps (JSON)', [], '100px')}
       </div>
       ${fieldDocumentation({})}`;
       break;
     case 'file':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Storage</h2></div>
+        <div class="card-header"><h3 class="card-title">Storage</h3></div>
         ${fieldSelect('createStorageType', 'Storage Type', 'Local', ['Local','AzureBlob','S3'])}
         ${fieldText('createBaseDir', 'Base Directory', '', 'e.g. files/documents', { mono: true, required: true })}
         ${fieldText('createExtensions', 'Allowed Extensions', '', '.pdf, .png', { mono: true, hint: 'Comma separated. If empty: the global file storage list applies.' })}
@@ -2013,7 +2018,7 @@ function renderCreateForm() {
       break;
     case 'static':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Content</h2></div>
+        <div class="card-header"><h3 class="card-title">Content</h3></div>
         ${fieldText('createContentFile', 'Content File', '', 'e.g. data.json', { mono: true, required: true, hint: 'File in the endpoint folder' })}
         ${fieldText('createContentType', 'Content-Type', '', 'application/json', { mono: true })}
         ${fieldToggle('createEnableFiltering', 'Enable OData Filtering', false)}
@@ -2022,7 +2027,7 @@ function renderCreateForm() {
       break;
     case 'webhook':
       html += `<div class="card">
-        <div class="card-header"><h2 class="card-title">Webhook IDs</h2></div>
+        <div class="card-header"><h3 class="card-title">Webhook IDs</h3></div>
         ${fieldColumns('createWebhookIds', 'IDs', [''], 'Add webhook ID', 'e.g. github', true)}
         <div class="wh-create-verify" data-mode="None">
           <div class="field">
@@ -2038,12 +2043,12 @@ function renderCreateForm() {
         </div>
       </div>
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Storage</h2></div>
+        <div class="card-header"><h3 class="card-title">Storage</h3></div>
         ${fieldText('createObjectName', 'Object Name', '', 'WebhookData', { mono: true, hint: 'Table that receives each delivery. Empty uses WebhookData.' })}
         ${fieldText('createSchema', 'Schema', '', 'dbo', { mono: true, hint: 'Empty uses the provider default schema' })}
       </div>
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Access</h2></div>
+        <div class="card-header"><h3 class="card-title">Access</h3></div>
         ${fieldAllowedEnvs('*')}
       </div>`;
       break;
@@ -2156,5 +2161,5 @@ async function submitCreate() {
 Drawer.onClose('createDrawer', () => { _dirty = _preDrawerDirty; syncDirty(); });
 _selected = selectionFromHash();
 syncSplit();
-refreshAll();
+loadRole().then(refreshAll);
 </script>

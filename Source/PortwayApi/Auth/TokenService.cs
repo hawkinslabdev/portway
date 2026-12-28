@@ -472,6 +472,37 @@ public class TokenService
         return true;
     }
 
+    /// <summary>
+    /// Replaces an environment name in every token that contains it. Returns the number of changed tokens
+    /// </summary>
+    public async Task<int> RenameEnvironmentAsync(string name, string newName, CancellationToken ct = default)
+    {
+        var changed = new List<(AuthToken Token, string Old)>();
+        foreach (var token in await _dbContext.Tokens.ToListAsync(ct))
+        {
+            var entries = token.AllowedEnvironments.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (!entries.Contains(name, StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            changed.Add((token, token.AllowedEnvironments));
+            token.AllowedEnvironments = string.Join(",", entries.Select(e => e.Equals(name, StringComparison.OrdinalIgnoreCase) ? newName : e));
+        }
+
+        await _dbContext.SaveChangesAsync(ct);
+        foreach (var (token, old) in changed)
+        {
+            _tokenCache.Invalidate(token.Id);
+            await LogAuditAsync(token.Id, token.Username, "EnvironmentsUpdated", null, null,
+                JsonSerializer.Serialize(new
+                {
+                    OldEnvironments = old,
+                    NewEnvironments = token.AllowedEnvironments,
+                    UpdatedAt = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss")
+                }));
+        }
+        return changed.Count;
+    }
+
     public async Task<bool> UpdateTokenEnvironmentsAsync(int tokenId, string environments, CancellationToken ct = default)
     {
         if (await WouldRemoveLastFullAccessTokenAsync(tokenId, newScopes: null, newEnvironments: environments))

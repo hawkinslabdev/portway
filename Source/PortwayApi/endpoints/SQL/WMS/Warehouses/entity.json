@@ -29,7 +29,7 @@
       "GET": "Retrieve warehouse locations"
     },
     "MethodDocumentation": {
-      "GET": "Browse warehouse location reference data stored in a local SQLite database (`demo.db`). These locations are referenced by `Product/Stock` and `Production/Lines`. Supports `$filter`, `$select`, `$orderby`, `$top`, `$skip`."
+      "GET": "Browse warehouse location reference data stored in a local SQLite database. These locations are referenced by `Product/Stock` and `Production/Lines`. Supports `$filter`, `$select`, `$orderby`, `$top`, `$skip`."
     }
   },
   "DatabaseSchema": "dbo",

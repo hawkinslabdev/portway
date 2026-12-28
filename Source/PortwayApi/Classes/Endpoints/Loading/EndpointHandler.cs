@@ -110,6 +110,8 @@ public static partial class EndpointHandler
                 errors.Add($"This name is already used by the {owner} endpoint {key}. Pick another name so both stay reachable.");
             if (definition is not null && GroupTitleError(definition) is { } titleError)
                 errors.Add(titleError);
+            if (type == EndpointType.SQL)
+                errors.AddRange((definition?.AllowedColumns ?? []).GroupBy(c => c[(c.IndexOf(';') + 1)..].Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => $"AllowedColumns contains the name '{g.Key}' more than once"));
             if (type == EndpointType.Webhook)
                 errors.AddRange((definition?.AllowedColumns ?? []).Where(UnroutableWebhookId).Select(id => $"AllowedColumns id '{id}' cannot be used in a URL; remove spaces, slashes, quotes, brackets, ? # and %"));
             var warnings = new List<string>();

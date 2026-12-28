@@ -35,6 +35,9 @@ public static class ForwardedHeadersExtensions
         foreach (var network in knownNetworks)
             if (System.Net.IPNetwork.TryParse(network, out var net))
                 forwardedHeadersOptions.KnownIPNetworks.Add(net);
+
+        forwardedHeadersOptions.AllowedHosts = app.Configuration.GetSection("ForwardedHeaders:AllowedHosts").Get<string[]>() ?? [];
+
         if (forwardedHeadersOptions.KnownProxies.Count == 0 && forwardedHeadersOptions.KnownIPNetworks.Count == 0)
         {
             Log.Warning("ForwardedHeaders: no trusted proxies configured, X-Forwarded-For ignored. Set ForwardedHeaders:KnownProxies.");
@@ -42,6 +45,8 @@ public static class ForwardedHeadersExtensions
         else
         {
             Log.Information("ForwardedHeaders: Trusting {ProxyCount} proxy IP(s) and {NetworkCount} network(s)", forwardedHeadersOptions.KnownProxies.Count, forwardedHeadersOptions.KnownIPNetworks.Count);
+            if (forwardedHeadersOptions.AllowedHosts.Count == 0)
+                Log.Warning("ForwardedHeaders: X-Forwarded-Host accepts every host. Set ForwardedHeaders:AllowedHosts to the public host names.");
             app.UseForwardedHeaders(forwardedHeadersOptions);
         }
 

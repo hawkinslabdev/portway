@@ -25,7 +25,7 @@ public sealed class CompositeArrayPropertyTests : ApiTestBase, IDisposable
             CompositeConfig = new
             {
                 Name = "Flow",
-                Steps = new[] { new { Name = "Lines", Endpoint = "ArrayProperty/Step", Method = "POST", IsArray = true, ArrayProperty = "Lines" } }
+                Steps = new[] { new { Name = "Lines", Endpoint = "ArrayProperty/Step", Method = "POST", IsArray = true, ArrayProperty = "Lines", MaxItems = 2 } }
             }
         });
         EndpointHandler.ReloadAllEndpoints();
@@ -42,6 +42,21 @@ public sealed class CompositeArrayPropertyTests : ApiTestBase, IDisposable
     {
         Directory.CreateDirectory(Path.Combine(Dir, name));
         File.WriteAllText(Path.Combine(Dir, name, "entity.json"), JsonSerializer.Serialize(entity));
+    }
+
+    [Fact]
+    public async Task ArrayAboveMaxItems_Returns400_BeforeAnyStep()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/{Env}/ArrayProperty/Flow")
+        {
+            Content = new StringContent("{\"Lines\":[{},{},{}]}", Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new("Bearer", "test-token");
+
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("The maximum is 2.", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]

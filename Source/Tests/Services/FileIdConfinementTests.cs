@@ -17,6 +17,7 @@ public sealed class FileIdConfinementTests : IDisposable
 {
     private readonly string _storageDir;
     private readonly FileHandlerService _handler;
+    private readonly FakeTimeProvider _clock = new();
 
     public FileIdConfinementTests()
     {
@@ -36,7 +37,8 @@ public sealed class FileIdConfinementTests : IDisposable
             UseMemoryCache = false,
         });
 
-        _handler = new FileHandlerService(fileOptions, cacheManager, Serilog.Log.Logger);
+        _clock.Advance(FileHandlerService.LegacyFileIdEnd - _clock.GetUtcNow() - TimeSpan.FromSeconds(1));
+        _handler = new FileHandlerService(fileOptions, cacheManager, Serilog.Log.Logger, _clock);
     }
 
     public void Dispose()
@@ -110,6 +112,19 @@ public sealed class FileIdConfinementTests : IDisposable
 
         await Assert.ThrowsAnyAsync<Exception>(() => _handler.DownloadFileAsync(LegacyId("prod", "invoices/GLOBEX/march.pdf"), "prod", "invoices/ACME"));
         await Assert.ThrowsAnyAsync<Exception>(() => _handler.DownloadFileAsync(LegacyId("prod", "march.pdf"), "prod", "invoices/ACME"));
+    }
+
+    [Fact]
+    public async Task LegacyId_AfterTheEndDate_IsRefused()
+    {
+        var current = await _handler.UploadFileAsync("prod", "march.pdf", Body("old"));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _handler.DownloadFileAsync(LegacyId("prod", "march.pdf"), "prod"));
+        await Assert.ThrowsAsync<ArgumentException>(() => _handler.DeleteFileAsync(LegacyId("prod", "march.pdf"), "prod"));
+
+        var (stream, _, _) = await _handler.DownloadFileAsync(current, "prod");
+        Assert.Equal("old", new StreamReader(stream).ReadToEnd());
     }
 
     [Fact]

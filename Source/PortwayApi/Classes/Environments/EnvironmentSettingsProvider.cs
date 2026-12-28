@@ -148,7 +148,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
                     continue;
                 }
 
-                var result = AutoEncryptIfNeeded(settingsPath, config, env);
+                var result = AutoEncryptIfNeeded(settingsPath, config, env, json);
 
                 if (result == EncryptionResult.Encrypted)
                     encryptedCount++;
@@ -219,7 +219,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
 
             var config = JsonSerializer.Deserialize<EnvironmentConfig>(json);
             if (config == null) return;
-            AutoEncryptIfNeeded(settingsPath, config, envName);
+            AutoEncryptIfNeeded(settingsPath, config, envName, json);
         }
         catch (Exception ex)
         {
@@ -700,7 +700,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
         key.Contains("database", StringComparison.OrdinalIgnoreCase) ||
         key.Contains("initial catalog", StringComparison.OrdinalIgnoreCase);
 
-    private EncryptionResult AutoEncryptIfNeeded(string settingsPath, EnvironmentConfig config, string envName)
+    private EncryptionResult AutoEncryptIfNeeded(string settingsPath, EnvironmentConfig config, string envName, string readJson)
     {
         bool needsSave = false;
         bool alreadyEncrypted = true;
@@ -711,7 +711,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
             Log.Debug("Encryption disabled for environment {Env} via Encrypt: false", envName);
             AutoEncryptSecrets(config, envName, ref needsSave, ref alreadyEncrypted);
             if (needsSave)
-                SaveEncryptedConfig(settingsPath, config);
+                SaveEncryptedConfig(settingsPath, config, readJson);
             return EncryptionResult.AlreadyEncrypted;
         }
 
@@ -726,7 +726,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
 
         if (needsSave)
         {
-            SaveEncryptedConfig(settingsPath, config);
+            SaveEncryptedConfig(settingsPath, config, readJson);
             Log.Debug("Encryption complete for environment: {Env}", envName);
             return EncryptionResult.Encrypted;
         }
@@ -833,7 +833,7 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
     }
     private static bool IsSensitiveField(string fieldName) => HeaderPolicy.IsSensitiveName(fieldName);
 
-    private void SaveEncryptedConfig(string settingsPath, EnvironmentConfig config)
+    private void SaveEncryptedConfig(string settingsPath, EnvironmentConfig config, string readJson)
     {
         try
         {
@@ -855,6 +855,12 @@ public sealed class EnvironmentSettingsProvider : IEnvironmentSettingsProvider
                         throw;
                     }
                 }
+            }
+
+            if (File.ReadAllText(settingsPath) != readJson)
+            {
+                Log.Debug("{Path} changed during encryption, the next change event encrypts it", settingsPath);
+                return;
             }
 
             var json = JsonSerializer.Serialize(config, SettingsFileJsonOptions);

@@ -140,10 +140,11 @@ public sealed class ODataToSqlConverter : IODataToSqlConverter
         if (forkParams.TryGetValue("orderby", out var orderby) && !string.IsNullOrWhiteSpace(orderby))
             Log.Debug("Applied $orderby: {OrderBy}", orderby);
 
+        var textColumns = TextColumns(sqlEndpoints, schema, tableName, fullTableName);
+        ODataLikeGuard.Check(filter, column => textColumns.Contains($"{fullTableName}.{column}"));
         var kata = dynamicConverter.ConvertToSQLKataQuery(fullTableName, forkParams, count, true);
-        ODataLikeGuard.Check(filter);
         // sqlite stores dates in text columns
-        if (providerType != SqlProviderType.Sqlite && TextColumns(sqlEndpoints, schema, tableName, fullTableName) is { Count: > 0 } textColumns)
+        if (providerType != SqlProviderType.Sqlite && textColumns.Count > 0)
             RestoreText(kata, dynamicConverter.ConvertToSQLKataQuery(fullTableName, forkParams, count, false), textColumns);
         kata = TenantSql.Apply(kata, fullTableName, tenants);
         if (expandSpecs is { Count: > 0 })

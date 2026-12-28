@@ -2,9 +2,16 @@
 (function (global) {
     'use strict';
 
+    const pageText = document.currentScript?.dataset.promo;
+
     const PromoBar = {
         init: function () {
             if (sessionStorage.getItem('portway_promo_closed')) return;
+
+            if (pageText !== undefined) {
+                this.render(pageText);
+                return;
+            }
 
             // Try cache to avoid layout shift/flicker
             try {
@@ -72,7 +79,7 @@
 
             container.innerHTML = `
         <div class="promo-bar-content">${html}</div>
-        <button class="promo-bar-close" title="Close">
+        <button class="promo-bar-close" title="Close" aria-label="Close">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       `;

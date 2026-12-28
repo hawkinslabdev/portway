@@ -64,7 +64,7 @@ public static class HealthCheckEndpointExtensions
             var report = await healthService.CheckHealthAsync();
 
             // Add cache headers
-            context.Response.Headers.CacheControl = "public, max-age=60";
+            context.Response.Headers.CacheControl = "private, max-age=60";
             context.Response.Headers.Append("Expires", DateTime.UtcNow.AddSeconds(60).ToString("R"));
 
             context.Response.ContentType = "application/json";

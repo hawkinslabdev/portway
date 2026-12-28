@@ -111,7 +111,7 @@
             <div class="table-footer">
                 <div style="display:flex; align-items:center; gap:0.5rem;">
                     <span>Rows per page:</span>
-                    <select id="rowsPerPage" class="input input-sm" data-on="change:filtersChanged">
+                    <select id="rowsPerPage" aria-label="Rows per page" class="input input-sm" data-on="change:filtersChanged">
                         <option value="10">10</option>
                         <option value="25">25</option>
                         <option value="50">50</option>
@@ -150,21 +150,21 @@
             </svg>
         </button>
     </div>
-    <div class="drawer-body">
+    <div class="drawer-body" data-on="input:Drawer.markDirty" data-args='["createDrawer"]'>
         <div class="field">
-            <label class="field-label">Name <span style="color:hsl(var(--destructive))">*</span></label>
+            <label class="field-label" for="createName">Name <span style="color:hsl(var(--destructive))">*</span></label>
             <input type="text" id="createName" placeholder="e.g. ci-bot" class="input" />
         </div>
         <div class="field">
-            <label class="field-label">Description</label>
+            <label class="field-label" for="createDesc">Description</label>
             <input type="text" id="createDesc" placeholder="Optional description" class="input" />
         </div>
         <div class="field">
-            <label class="field-label">Expiration (days)</label>
+            <label class="field-label" for="createExpiry">Expiration (days)</label>
             <input type="number" id="createExpiry" placeholder="Blank never expires" min="1" class="input" />
         </div>
         <div class="field">
-            <label class="field-label">Rate limit</label>
+            <label class="field-label" for="createRateLimit">Rate limit</label>
             <div style="display:flex; align-items:center; gap:0.5rem;">
                 <input
                     type="number"
@@ -179,7 +179,7 @@
                 >
                 <input
                     type="number"
-                    id="createRateWindow"
+                    id="createRateWindow" aria-label="Rate limit window in seconds"
                     placeholder="60"
                     min="1"
                     max="86400"
@@ -191,7 +191,7 @@
             <div class="field-help">Blank uses the global token limit.</div>
         </div>
         <div class="field">
-            <label class="field-label">Scopes</label>
+            <label class="field-label" for="createScopesInput">Scopes</label>
             <div class="tag-input-wrapper" id="createScopesWrapper">
                 <input type="text" id="createScopesInput" class="tag-input" placeholder="Type to search or * for all" />
             </div>
@@ -199,7 +199,7 @@
             <div class="field-help">Endpoint names, or <code>*</code> for all.</div>
         </div>
         <div class="field">
-            <label class="field-label">Environments</label>
+            <label class="field-label" for="createEnvsInput">Environments</label>
             <div class="tag-input-wrapper" id="createEnvsWrapper">
                 <input type="text" id="createEnvsInput" class="tag-input" placeholder="Type to search or * for all" />
             </div>
@@ -281,23 +281,23 @@
         </button>
     </div>
     <div class="tabs">
-        <button class="tab active" id="tabPolicy" data-on="click:switchTab" data-args='["policy"]'>Policy</button>
-        <button class="tab" id="tabAudit" data-on="click:switchTab" data-args='["audit"]'>Audit Log</button>
+        <button class="tab active" id="tabPolicy" aria-pressed="true" data-on="click:switchTab" data-args='["policy"]'>Policy</button>
+        <button class="tab" id="tabAudit" aria-pressed="false" data-on="click:switchTab" data-args='["audit"]'>Audit Log</button>
     </div>
-    <div class="drawer-body" id="policyPanel">
+    <div class="drawer-body" id="policyPanel" data-on="input:Drawer.markDirty" data-args='["editDrawer"]'>
         <div class="field">
-            <label class="field-label">Description</label>
+            <label class="field-label" for="editDesc">Description</label>
             <input type="text" id="editDesc" placeholder="Optional description" class="input" />
         </div>
         <div class="field">
-            <label class="field-label">Scopes</label>
+            <label class="field-label" for="editScopesInput">Scopes</label>
             <div class="tag-input-wrapper" id="editScopesWrapper">
                 <input type="text" id="editScopesInput" class="tag-input" placeholder="Type to search or * for all" />
             </div>
             <div class="tag-dropdown" id="editScopesDropdown"></div>
         </div>
         <div class="field">
-            <label class="field-label">Environments</label>
+            <label class="field-label" for="editEnvsInput">Environments</label>
             <div class="tag-input-wrapper" id="editEnvsWrapper">
                 <input type="text" id="editEnvsInput" class="tag-input" placeholder="Type to search or * for all" />
             </div>
@@ -326,7 +326,7 @@
             <div class="field-help">Values per header, comma separated. <code>*</code> allows any value.</div>
         </div>
         <div class="field">
-            <label class="field-label">Rate limit</label>
+            <label class="field-label" for="editRateLimit">Rate limit</label>
             <div style="display:flex; align-items:center; gap:0.5rem;">
                 <input
                     type="number"
@@ -341,7 +341,7 @@
                 >
                 <input
                     type="number"
-                    id="editRateWindow"
+                    id="editRateWindow" aria-label="Rate limit window in seconds"
                     placeholder="60"
                     min="1"
                     max="86400"
@@ -353,7 +353,7 @@
             <div class="field-help">Blank uses the global token limit.</div>
         </div>
         <div class="field">
-            <label class="field-label">Expiration</label>
+            <label class="field-label" for="editExpiry">Expiration</label>
             <input type="datetime-local" id="editExpiry" class="input" />
             <div class="field-help">Empty retains the current expiration.</div>
         </div>
@@ -707,8 +707,8 @@ function renderTable() {
     const expires = t.expires_at ? esc(t.expires_at.slice(0, 10)) : 'Never';
 
     const revokeBtn = t.revoked_at
-      ? `<button class="btn-icon" data-tooltip="Restore token" data-on="click:unarchiveToken" data-args="${actionArgs(t.id)}">${unarchiveIcon}</button>`
-      : `<button class="btn-icon" data-tooltip="Archive token" data-on="click:confirmRevoke" data-args="${actionArgs(t.id, ARG.THIS)}">${archiveIcon}</button>`;
+      ? `<button class="btn-icon" data-tooltip="Restore token" aria-label="Restore token" data-on="click:unarchiveToken" data-args="${actionArgs(t.id)}">${unarchiveIcon}</button>`
+      : `<button class="btn-icon" data-tooltip="Archive token" aria-label="Archive token" data-on="click:confirmRevoke" data-args="${actionArgs(t.id, ARG.THIS)}">${archiveIcon}</button>`;
 
     return `<tr>
       <td class="col-mono" style="width:52px; padding-left:1rem;">${t.id}</td>
@@ -722,7 +722,7 @@ function renderTable() {
       <td>${badge}</td>
       ${isAdmin ? `<td style="text-align:right; padding-right:1rem;">
         <div style="display:inline-flex; gap:2px; align-items:center;">
-          <button class="btn-icon" data-tooltip="Edit token" data-on="click:openEditDrawer" data-args="${actionArgs(t.id)}">${editIcon}</button>
+          <button class="btn-icon" data-tooltip="Edit token" aria-label="Edit token" data-on="click:openEditDrawer" data-args="${actionArgs(t.id)}">${editIcon}</button>
           ${revokeBtn}
         </div>
       </td>` : ''}
@@ -770,7 +770,7 @@ function openCreateDrawer() {
 }
 
 async function closeCreateDrawer() {
-  await Drawer.close('createDrawer');
+  await Drawer.close('createDrawer', true);
 }
 
 async function createToken() {
@@ -868,7 +868,7 @@ function openEditDrawer(id) {
 }
 
 async function closeEditDrawer() {
-  if (await Drawer.close('editDrawer')) editingTokenId = null;
+  if (await Drawer.close('editDrawer', true)) editingTokenId = null;
 }
 
 function switchTab(tab) {
@@ -877,6 +877,8 @@ function switchTab(tab) {
   document.getElementById('auditPanel').style.display  = isPolicy ? 'none' : '';
   document.getElementById('tabPolicy').classList.toggle('active', isPolicy);
   document.getElementById('tabAudit').classList.toggle('active', !isPolicy);
+  document.getElementById('tabPolicy').setAttribute('aria-pressed', String(isPolicy));
+  document.getElementById('tabAudit').setAttribute('aria-pressed', String(!isPolicy));
   document.getElementById('editFooter').style.display = isPolicy ? '' : 'none';
   if (!isPolicy && editingTokenId) loadAudit(editingTokenId);
 }

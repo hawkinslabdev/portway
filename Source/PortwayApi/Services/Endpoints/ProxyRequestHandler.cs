@@ -64,6 +64,10 @@ public sealed class ProxyRequestHandler
             return (u[..queryIndex], query, reserved);
         });
 
+    // Upstreams may decode %2F before path resolution
+    internal static bool HasDotSegment(string? path) =>
+        path is not null && Uri.UnescapeDataString(path).Split('/', '\\').Any(segment => segment is "." or "..");
+
     public async Task<IActionResult> HandleProxyRequest(
         HttpContext context,
         EndpointDefinition endpointDefinition,
@@ -107,6 +111,9 @@ public sealed class ProxyRequestHandler
                     translatedMethod, endpointName);
                 return PortwayResults.ServerError(context, "Invalid translated HTTP method");
             }
+
+            if (HasDotSegment(id) || HasDotSegment(remainingPath))
+                return PortwayResults.BadRequest("Invalid path. Remove '.' and '..' segments.");
 
             // Convert endpoint definition to tuple format for legacy compatibility
             var endpointConfig = endpointDefinition.ToProxyEndpointInfo();

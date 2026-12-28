@@ -41,6 +41,9 @@ public class UrlValidator
         // Only add discovered hosts if no hosts are specified in config
         if (_allowedHosts.Count <= 2) // default localhost hosts
         {
+            if (_allowedHosts.Any(h => h is not ("localhost" or "127.0.0.1")))
+                Log.Warning("allowedHosts in {Path} has fewer than three entries, so the addresses of this machine are also allowed. A later release applies the list exactly as written. Add every host you need", configPath);
+
             _allowedHosts = _allowedHosts.Concat(DiscoverAllowedHosts())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -151,7 +154,7 @@ public class UrlValidator
         try
         {
             var uri = new Uri(url);
-            string host = uri.Host.Split(':')[0];
+            string host = uri.HostNameType == UriHostNameType.IPv6 ? uri.DnsSafeHost : uri.Host;
 
             Log.Debug("Validating URL: {Url}", UrlRedaction.Redact(url));
             Log.Debug("Host to validate: {Host}", host);
@@ -159,7 +162,8 @@ public class UrlValidator
             // blockedIpRanges applies at connection
             bool isHostAllowed = _allowedHosts.Any(allowed =>
                 string.Equals(host, allowed, StringComparison.OrdinalIgnoreCase) ||
-                MatchHostPattern(host, allowed));
+                MatchHostPattern(host, allowed) ||
+                MatchHostPattern($"{uri.Host}:{uri.Port}", allowed));
 
             if (!isHostAllowed)
             {

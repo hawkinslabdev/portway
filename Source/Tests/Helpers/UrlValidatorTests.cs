@@ -50,6 +50,30 @@ public class UrlValidatorTests : IDisposable
         Assert.True(validator.IsUrlSafe("https://myhost.test/"));
     }
 
+    [Theory]
+    [InlineData("http://erp.test:8443/", true)]
+    [InlineData("http://erp.test/", false)]
+    [InlineData("http://erp.test:22/", false)]
+    [InlineData("https://web.test/", true)]
+    [InlineData("http://web.test/", false)]
+    [InlineData("http://[::1]:9000/", true)]
+    [InlineData("http://[::1]:9001/", false)]
+    public void IsUrlSafe_EntryWithPort_AllowsOnlyThatPort(string url, bool expected)
+    {
+        var validator = CreateValidator(["erp.test:8443", "*.test:443", "[::1]:9000"]);
+        Assert.Equal(expected, validator.IsUrlSafe(url));
+    }
+
+    [Theory]
+    [InlineData("http://[::1]:8080/", true)]
+    [InlineData("http://[0:0:0:0:0:0:0:1]/", true)]
+    [InlineData("http://[::2]/", false)]
+    public void IsUrlSafe_Ipv6Literal_MatchesAllowlist(string url, bool expected)
+    {
+        var validator = CreateValidator(["::1", "_noop1_", "_noop2_"]);
+        Assert.Equal(expected, validator.IsUrlSafe(url));
+    }
+
     [Fact]
     public void IsUrlSafe_HostCaseInsensitive_ReturnsTrue()
     {
@@ -139,6 +163,30 @@ public class UrlValidatorTests : IDisposable
         var ex = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("http://127.0.0.1:1/", TestContext.Current.CancellationToken));
 
         Assert.IsType<UnauthorizedAccessException>(ex.InnerException);
+    }
+
+    [Theory]
+    [InlineData(true, "erp.test")]
+    [InlineData(false, "localhost", "127.0.0.1")]
+    [InlineData(false, "a.test", "b.test", "c.test")]
+    public void ShortAllowlist_WarnsAboutAddedMachineAddresses(bool warns, params string[] hosts)
+    {
+        File.WriteAllText(_configPath, JsonSerializer.Serialize(new { AllowedHosts = hosts }));
+        var output = new StringWriter();
+        var before = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(new WriterSink(output)).CreateLogger();
+        try { _ = new UrlValidator(_configPath); }
+        finally { Serilog.Log.Logger = before; }
+
+        Assert.Equal(warns, output.ToString().Contains("has fewer than three entries"));
+    }
+
+    private sealed class WriterSink(StringWriter output) : Serilog.Core.ILogEventSink
+    {
+        public void Emit(Serilog.Events.LogEvent logEvent)
+        {
+            lock (output) output.WriteLine(logEvent.MessageTemplate.Text);
+        }
     }
 
     [Fact]

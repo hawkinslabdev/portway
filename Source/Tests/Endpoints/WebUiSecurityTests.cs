@@ -21,7 +21,7 @@ namespace PortwayApi.Tests.Endpoints;
 /// Integration tests for Web UI CSRF enforcement, audit trail and security posture endpoint
 /// </summary>
 [Collection("Integration")]
-public class WebUiSecurityTests : IDisposable
+public partial class WebUiSecurityTests : IDisposable
 {
     private const string AdminKey = "test-admin-key-0123456789-0123456789-0123456789";
     private readonly WebApplicationFactory<Program> _factory;

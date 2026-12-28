@@ -182,7 +182,8 @@ public static partial class WebUiEndpointExtensions
                 return PortwayResults.MinimalError(avatarError, 400, "avatar");
 
             string? email = body.TryGetProperty("email", out var e) ? e.GetString() : null;
-            await users.UpdateAsync(id, password, role, isActive, email, displayName, avatar);
+            if (!await users.UpdateAsync(id, password, role, isActive, email, displayName, avatar))
+                return PortwayResults.MinimalError("The account was changed by another administrator. Reload and retry.", 409);
 
             Audit(ctx, "update", target.Username, string.Join(", ",
                 new[] { password is not null ? "password" : null, role is not null ? $"role {role}" : null,
@@ -209,7 +210,8 @@ public static partial class WebUiEndpointExtensions
             if (target.Role == AdminUserRoles.Administrator && await users.IsLastAdministratorAsync(id))
                 return PortwayResults.MinimalError("This is the last active administrator", 409);
 
-            await users.DeleteAsync(id);
+            if (!await users.DeleteAsync(id))
+                return PortwayResults.MinimalError("The account was changed by another administrator. Reload and retry.", 409);
             WebUiAuthState.Enabled = await users.CountAsync() > 0;
 
             Audit(ctx, "delete", target.Username);

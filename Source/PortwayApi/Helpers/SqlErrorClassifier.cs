@@ -35,6 +35,17 @@ public static class SqlErrorClassifier
     };
 
     /// <summary>
+    /// True when the database cannot evaluate a client filter: type mismatch, division by zero, overflow or an invalid function argument. Applies to queries with a client filter only
+    /// </summary>
+    public static bool IsFilterError(DbException ex) => IsTypeMismatch(ex) || ex switch
+    {
+        SqlException sql => sql.Number is 241 or 242 or 402 or 403 or 529 or 537 or 8115 or 8116 or 8117 or 8134,
+        PostgresException pg => pg.SqlState is "22003" or "22007" or "22008" or "22011" or "22012" or "42725",
+        MySqlException my => my.Number is 1365 or 1690,
+        _ => false
+    };
+
+    /// <summary>
     /// True when a write violates a primary key or unique constraint
     /// </summary>
     public static bool IsDuplicateKey(DbException ex) => ex switch

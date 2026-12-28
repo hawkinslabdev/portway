@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using PortwayApi.Helpers;
 using Serilog;
 
@@ -7,9 +8,10 @@ namespace PortwayApi.Services.Configuration;
 /// <summary>
 /// Timestamped copies of config files before Web UI writes; keeps the last 10 distinct versions per file
 /// </summary>
-public static class ConfigBackupService
+public static partial class ConfigBackupService
 {
     private const int MaxBackupsPerFile = 10;
+    private const string EntityFile = "entity.json";
 
     private static string BackupRoot => Path.Combine(Directory.GetCurrentDirectory(), ".backups");
 
@@ -63,6 +65,36 @@ public static class ConfigBackupService
     }
 
     /// <summary>
+    /// Copies the other files of an endpoint folder into .backups; false if one could not be copied
+    /// </summary>
+    public static bool BackupSiblings(string entityPath) =>
+        Directory.EnumerateFiles(Path.GetDirectoryName(entityPath)!, "*", SearchOption.AllDirectories)
+            .Where(f => f != entityPath)
+            .All(f => Backup(f) is not null);
+
+    private static void RestoreSiblings(string backupDir, string targetDir)
+    {
+        foreach (var group in Directory.EnumerateFiles(backupDir)
+            .Select(path => (Path: path, Name: BackupPrefix().Replace(Path.GetFileName(path), "", 1)))
+            .Where(b => b.Name != EntityFile)
+            .GroupBy(b => b.Name, StringComparer.Ordinal))
+        {
+            var target = Path.Combine(targetDir, group.Key);
+            if (File.Exists(target))
+                continue;
+            Directory.CreateDirectory(targetDir);
+            File.Copy(group.Select(b => b.Path).Max(StringComparer.Ordinal)!, target);
+        }
+
+        foreach (var child in Directory.EnumerateDirectories(backupDir))
+            if (!Directory.EnumerateFiles(child, $"*-{EntityFile}", SearchOption.AllDirectories).Any())
+                RestoreSiblings(child, Path.Combine(targetDir, Path.GetFileName(child)));
+    }
+
+    [GeneratedRegex(@"^\d{8}-\d{6}-\d{3}(_\d+)?-")]
+    private static partial Regex BackupPrefix();
+
+    /// <summary>
     /// Restores a backup onto its target; target must live under endpoints/ or environments/
     /// </summary>
     public static bool Restore(string backupPath, string targetPath)
@@ -83,7 +115,9 @@ public static class ConfigBackupService
             Backup(fullTarget);
 
             Directory.CreateDirectory(Path.GetDirectoryName(fullTarget)!);
-            File.Copy(fullBackup, fullTarget, overwrite: true);
+            if (!File.Exists(fullTarget) && Path.GetFileName(fullTarget) == EntityFile)
+                RestoreSiblings(Path.GetDirectoryName(fullBackup)!, Path.GetDirectoryName(fullTarget)!);
+            AtomicFile.WriteAllText(fullTarget, File.ReadAllText(fullBackup));
             return true;
         }
         catch (Exception ex)
@@ -106,7 +140,10 @@ public static class ConfigBackupService
     }
 
     private static string? LatestBackup(string backupDir, string fileName)
-        => Directory.EnumerateFiles(backupDir, $"*-{fileName}").Max(StringComparer.Ordinal);
+        => BackupsOf(backupDir, fileName).Max(StringComparer.Ordinal);
+
+    private static IEnumerable<string> BackupsOf(string backupDir, string fileName)
+        => Directory.EnumerateFiles(backupDir, $"*-{fileName}").Where(f => BackupPrefix().Replace(Path.GetFileName(f), "", 1) == fileName);
 
     private static bool ContentMatches(string left, string right)
     {
@@ -123,7 +160,7 @@ public static class ConfigBackupService
 
     private static void Prune(string backupDir, string fileName)
     {
-        var backups = Directory.GetFiles(backupDir, $"*-{fileName}")
+        var backups = BackupsOf(backupDir, fileName)
             .OrderByDescending(f => f, StringComparer.Ordinal)
             .Skip(MaxBackupsPerFile)
             .ToList();

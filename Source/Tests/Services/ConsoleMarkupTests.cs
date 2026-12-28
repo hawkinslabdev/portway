@@ -51,6 +51,19 @@ public class ConsoleMarkupTests
         Assert.Empty(offenders);
     }
 
+    [Theory]
+    [InlineData("endpoints.html")]
+    [InlineData("environments.html")]
+    [InlineData("secrets.html")]
+    [InlineData("tokens.html")]
+    public void ConfigurationEditors_AreUsableWithAKeyboardAndAScreenReader(string view)
+    {
+        var html = Read("_", "views", view);
+
+        Assert.DoesNotContain("<label class=\"field-label\">", html);
+        Assert.DoesNotContain("<div class=\"ep-list-item", html);
+    }
+
     [Fact]
     public void ChatNavigation_FollowsOnlyHttpLinks()
     {
