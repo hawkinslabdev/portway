@@ -62,6 +62,7 @@ public static partial class WebhookVerifier
 {
     private const int DigestLength = 32;
     private const int MinimumKeyLength = 16;
+    private const int MaxSignatures = 16;
 
     [GeneratedRegex("^[A-Za-z0-9._:-]{1,255}$")]
     private static partial Regex DeliveryIdPattern();
@@ -280,14 +281,13 @@ public static partial class WebhookVerifier
             value = parts[1];
         }
 
-        foreach (var secret in secrets)
-        {
-            if (Encoding.UTF8.GetByteCount(secret) < MinimumKeyLength)
-                return WebhookVerifyResult.Fail("secret shorter than 16 bytes");
-            if (FixedTimeEqualsHashed(value, secret))
-                return WebhookVerifyResult.Ok;
-        }
-        return WebhookVerifyResult.Fail("credential mismatch");
+        var usable = secrets.Where(secret => Encoding.UTF8.GetByteCount(secret) >= MinimumKeyLength).ToList();
+        if (usable.Count == 0)
+            return WebhookVerifyResult.Fail("secret shorter than 16 bytes");
+
+        return usable.Any(secret => FixedTimeEqualsHashed(value, secret))
+            ? WebhookVerifyResult.Ok
+            : WebhookVerifyResult.Fail("credential mismatch");
     }
 
     private static bool FixedTimeEqualsHashed(string provided, string expected)
@@ -358,19 +358,21 @@ public static partial class WebhookVerifier
 
         Span<byte> expected = stackalloc byte[DigestLength];
         Span<byte> provided = stackalloc byte[DigestLength];
+        var usableKey = false;
         foreach (var secret in secrets)
         {
             if (decodeKey(secret) is not { Length: >= MinimumKeyLength } key)
-                return WebhookVerifyResult.Fail("key shorter than 16 bytes or not decodable");
+                continue;
 
+            usableKey = true;
             ComputeHmac(key, template, timestamp, id, body, expected);
-            foreach (var signature in signatures)
+            foreach (var signature in signatures.Take(MaxSignatures))
             {
                 if (TryDecodeDigest(signature, base64, provided) && CryptographicOperations.FixedTimeEquals(expected, provided))
                     return WebhookVerifyResult.Ok;
             }
         }
-        return WebhookVerifyResult.Fail("signature mismatch");
+        return WebhookVerifyResult.Fail(usableKey ? "signature mismatch" : "key shorter than 16 bytes or not decodable");
     }
 
     private static void ComputeHmac(byte[] key, string template, string? timestamp, string? id, ReadOnlySpan<byte> body, Span<byte> destination)

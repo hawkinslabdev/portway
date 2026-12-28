@@ -100,6 +100,28 @@ public sealed class WebhookVerifierTests
     }
 
     [Theory]
+    [InlineData("short", Secret)]
+    [InlineData(Secret, "short")]
+    public void Stripe_OneUnusableSecret_VerifiesWithTheOther(string current, string previous)
+    {
+        var rule = Rule(new WebhookVerification { Scheme = "Stripe" });
+        var t = Now.ToUnixTimeSeconds();
+
+        Assert.True(WebhookVerifier.Verify(rule, Stripe(t, Hex(Secret, $"{t}.{Body}")), Encoding.UTF8.GetBytes(Body), [current, previous], Now).Verified);
+    }
+
+    [Fact]
+    public void Stripe_SignatureBeyondLimit_Refused()
+    {
+        var rule = Rule(new WebhookVerification { Scheme = "Stripe" });
+        var t = Now.ToUnixTimeSeconds();
+        var signatures = Enumerable.Repeat(new string('0', 64), 16).Append(Hex(Secret, $"{t}.{Body}")).ToArray();
+
+        Assert.False(Verify(rule, Stripe(t, signatures), Body, Secret));
+        Assert.True(Verify(rule, Stripe(t, signatures[1..]), Body, Secret));
+    }
+
+    [Theory]
     [InlineData(-301)]
     [InlineData(301)]
     public void ExpiredAndFutureTimestamps_Refused(int offset)
