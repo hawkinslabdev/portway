@@ -360,6 +360,11 @@ public static class OpenApiConfiguration
                 ? $@"<script type=""module"" src=""{pathBase}/js/docs-markdown.js"" data-markdown=""{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(MarkdownDownloads(pathBase, versions))}""></script>"
                 : "";
 
+            var promoText = app.Configuration["Console:Customization:PromoText"];
+            var promo = string.IsNullOrWhiteSpace(promoText)
+                ? ""
+                : $@"<style>{PromoCss}</style><script src=""{pathBase}/js/components/promobar.js"" data-promo=""{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(promoText)}""></script>";
+
             var html = $@"
 <!doctype html>
 <html>
@@ -375,6 +380,7 @@ public static class OpenApiConfiguration
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }}
     </style>
+    {promo}
 </head>
 <body>
     <script
@@ -629,6 +635,51 @@ public static class OpenApiConfiguration
 
         .scalar-app .download-container:has([data-portway-md]):is(:hover, :has(:focus-visible))::before {
             height: 132px;
+        }
+        """;
+
+    private const string PromoCss = """
+        body.has-promo {
+            --scalar-custom-header-height: 32px;
+            padding-top: 32px;
+        }
+
+        .promo-bar {
+            position: fixed;
+            inset: 0 0 auto;
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            z-index: 100;
+            background: var(--scalar-background-2);
+            color: var(--scalar-color-1);
+            border-bottom: 1px solid var(--scalar-border-color);
+            font: 500 0.75rem/1.2 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+        }
+
+        .promo-bar a {
+            color: var(--scalar-color-accent);
+            font-weight: 600;
+            text-underline-offset: 2px;
+        }
+
+        .promo-bar-close {
+            display: flex;
+            padding: 0.25rem;
+            border: 0;
+            border-radius: 4px;
+            background: none;
+            color: var(--scalar-color-2);
+            cursor: pointer;
+        }
+
+        .promo-bar-close:hover {
+            background: var(--scalar-background-3);
+            color: var(--scalar-color-1);
         }
         """;
 

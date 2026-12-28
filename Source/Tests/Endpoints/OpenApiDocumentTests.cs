@@ -885,6 +885,28 @@ public class OpenApiDocumentTests : ApiTestBase
     }
 
     [Theory]
+    [InlineData("/docs")]
+    [InlineData("/index.html")]
+    public async Task PromoText_IsEncodedInThePage(string path)
+    {
+        using var client = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c => c.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Console:Customization:PromoText"] = "Hi \"><script>x</script>" }))).CreateClient();
+
+        var html = await client.GetStringAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Contains("data-promo=\"Hi &quot;&gt;&lt;script&gt;x&lt;/script&gt;\"", html);
+    }
+
+    [Fact]
+    public async Task DocsPage_WithoutPromoText_OmitsTheBanner()
+    {
+        using var client = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c => c.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Console:Customization:PromoText"] = "" }))).CreateClient();
+
+        Assert.DoesNotContain("data-promo", await client.GetStringAsync("/docs", TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
     [InlineData("true", "true", "127.0.0.1", "text/html", "/index.html")]
     [InlineData("true", "false", "127.0.0.1", "text/html", "/docs")]
     [InlineData("true", "true", "203.0.113.7", "text/html", "/docs")]

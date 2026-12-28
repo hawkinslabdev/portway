@@ -4437,6 +4437,10 @@ body.has-promo .signin {
     height: calc(100vh - var(--promo-height));
 }
 
+body.has-promo .signin {
+    min-height: calc(100dvh - var(--promo-height));
+}
+
 body.has-promo .signin-theme {
     top: calc(0.75rem + var(--promo-height));
 }
@@ -4452,6 +4456,7 @@ body.has-promo .signin-theme {
     padding: 0 1rem;
     font-size: var(--text-xs);
     font-weight: 500;
+    line-height: 1.2;
     display: none;
     align-items: center;
     justify-content: center;
