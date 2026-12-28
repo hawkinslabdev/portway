@@ -89,6 +89,13 @@ public class UpstreamTests : ApiTestBase, IClassFixture<UpstreamFixture>
         Assert.StartsWith($"http://localhost{path}(guid'", results[0].GetProperty("__metadata").GetProperty("uri").GetString());
     }
 
+    [Theory]
+    [InlineData("..%2FContacts")]
+    [InlineData("x%2F..%2F..%2FContacts")]
+    [InlineData("..%5CContacts")]
+    public async Task EncodedDotSegment_Returns400(string path) =>
+        await GetAsync($"/api/500/CRM/Accounts/{path}", HttpStatusCode.BadRequest);
+
     [Fact]
     public async Task NtlmEndpoint_WrongPassword_Returns502()
     {
