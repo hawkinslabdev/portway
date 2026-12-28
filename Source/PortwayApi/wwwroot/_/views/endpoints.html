@@ -1824,7 +1824,7 @@ async function saveEndpoint() {
     if (_rawMode) {
       const raw = document.getElementById('rawContent')?.value ?? '';
       try { JSON.parse(raw); } catch(e) { toast('Invalid JSON: ' + e.message, 'error'); return; }
-      body = { content: raw };
+      body = { content: raw, version: _detailData.version };
       showSaveWarnings(await api(`/_/api/endpoints/${type}/${name}?raw=true`, { method: 'PUT', body, success: 'Saved', failure: 'Save failed' }));
       _dirty = false; syncDirty();
       await refreshAll();
@@ -1832,7 +1832,7 @@ async function saveEndpoint() {
       const errs = validateForm(type);
       if (errs.length) { showFieldErrors(errs); return; }
       const cfg = applyLifecycle(collectFormConfig(type, _detailData.content));
-      body = { content: cfg };
+      body = { content: cfg, version: _detailData.version };
       showSaveWarnings(await api(`/_/api/endpoints/${type}/${name}`, { method: 'PUT', body, success: 'Saved', failure: 'Save failed', silent: true }));
       _dirty = false; syncDirty();
       await refreshAll();
@@ -1899,15 +1899,22 @@ async function confirmDelete() {
   } catch(e) {}
 }
 
-async function createVersion() {
-  if (!_selected) return;
+let _creatingVersion = false;
+
+function createVersion() {
+  if (!_selected || _creatingVersion) return;
   const { type, name } = _selected;
-  try {
-    const d = await api(`/_/api/endpoints/${type}/versions/${name}`, { method: 'POST', failure: 'Version not created' });
-    toast(`${d.version} created`, 'success');
-    await refreshAll();
-    selectEndpoint(type, d.name);
-  } catch(e) {}
+  confirmNavigate(async () => {
+    if (_creatingVersion) return;
+    _creatingVersion = true;
+    try {
+      const d = await api(`/_/api/endpoints/${type}/versions/${name}`, { method: 'POST', failure: 'Version not created' });
+      toast(`${d.version} created`, 'success');
+      await refreshAll();
+      await selectEndpoint(type, d.name);
+    } catch(e) {}
+    finally { _creatingVersion = false; }
+  });
 }
 
 function startRename() {

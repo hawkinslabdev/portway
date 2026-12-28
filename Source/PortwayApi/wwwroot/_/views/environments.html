@@ -442,7 +442,7 @@ async function saveGlobal() {
   try {
     await api('/_/api/environments/settings', {
       method: 'PUT',
-      body: { server_name: serverName, allowed_environments: state.globalData?.allowed_environments ?? [] },
+      body: { server_name: serverName },
       success: 'Global settings saved'
     });
     state.isDirty = false;
@@ -619,6 +619,7 @@ async function refreshSecrets() {
   const name = state.secretEnv;
   try {
     const d = await api(`/_/api/environments/${encodeURIComponent(name)}`, { silent: true });
+    d.version = state.envData[name]?.version ?? d.version;
     state.envData[name] = d;
     if (state.selected !== name || state.secretEnv !== name) return;
     state.polledLastMod = d.last_modified;
@@ -734,7 +735,7 @@ function buildAuthMethodCard(m) {
   ).join('');
 
   return `
-    <div class="card auth-method-item">
+    <div class="card auth-method-item" data-method-id="${esc(m.id ?? '')}">
       <div class="card-header" style="padding:0.5rem 1rem;background:hsl(var(--muted)/0.3);border-bottom:1px solid hsl(var(--border));display:flex;align-items:center;gap:0.75rem;">
         <span class="badge badge-muted">Method</span>
         <select class="input input-sm auth-type-sel" style="width:120px" data-on="change:updateAuthFields change:markDirty" data-args='[{"ref":"this"}]'>
@@ -756,6 +757,8 @@ function updateAuthFields(sel) {
   const fieldsContainer = sel.closest('.auth-method-item').querySelector('.auth-fields');
   fieldsContainer.innerHTML = buildAuthFieldsForType({ type, name: '', value: '', in: 'Header' });
 }
+
+const secretHint = (stored, example) => stored ? 'Saved (hidden)' : example;
 
 function buildAuthFieldsForType(m) {
   const toggleBtn = `
@@ -783,7 +786,7 @@ function buildAuthFieldsForType(m) {
       <div class="field">
         <label class="field-label">Secret</label>
         <div style="position:relative;">
-          <input type="password" class="input input-secret auth-f-secret" placeholder="e.g. Abc" value="${esc(m.secret || '')}" data-on="input:markDirty">
+          <input type="password" class="input input-secret auth-f-secret" placeholder="${secretHint(m.has_secret, 'e.g. Abc')}" value="${esc(m.secret || '')}" data-on="input:markDirty">
           ${toggleBtn}
         </div>
       </div>
@@ -798,7 +801,7 @@ function buildAuthFieldsForType(m) {
       <div class="field">
         <label class="field-label">Client Secret</label>
         <div style="position:relative;">
-          <input type="password" class="input input-secret auth-f-clientsecret" value="${esc(m.clientSecret || '')}" placeholder="Optional" data-on="input:markDirty">
+          <input type="password" class="input input-secret auth-f-clientsecret" value="${esc(m.clientSecret || '')}" placeholder="${secretHint(m.has_client_secret, 'Optional')}" data-on="input:markDirty">
           ${toggleBtn}
         </div>
       </div>
@@ -818,7 +821,7 @@ function buildAuthFieldsForType(m) {
       <div class="field">
         <label class="field-label">Shared Secret</label>
         <div style="position:relative;">
-          <input type="password" class="input input-secret auth-f-secret" placeholder="E.g. Abc" value="${esc(m.secret || '')}" data-on="input:markDirty">
+          <input type="password" class="input input-secret auth-f-secret" placeholder="${secretHint(m.has_secret, 'e.g. Abc')}" value="${esc(m.secret || '')}" data-on="input:markDirty">
           ${toggleBtn}
         </div>
       </div>
@@ -836,7 +839,7 @@ function buildAuthFieldsForType(m) {
     <div class="field">
       <label class="field-label">${m.type === 'Basic' ? 'Password' : 'Value'}</label>
       <div style="position:relative;">
-        <input type="password" class="input input-secret auth-f-value" placeholder="e.g. ABC" value="${esc(m.value || '')}" data-on="input:markDirty">
+        <input type="password" class="input input-secret auth-f-value" placeholder="${secretHint(m.has_value, 'e.g. ABC')}" value="${esc(m.value || '')}" data-on="input:markDirty">
         ${toggleBtn}
       </div>
     </div>
@@ -880,6 +883,7 @@ function collectAuthData(prefix = 'edit') {
       list.querySelectorAll('.auth-method-item').forEach(item => {
         const type = item.querySelector('.auth-type-sel')?.value;
         const m = { type };
+        if (item.dataset.methodId) m.id = Number(item.dataset.methodId);
         
         if (type === 'JWT') {
           m.issuer = item.querySelector('.auth-f-issuer')?.value;
@@ -961,7 +965,7 @@ async function saveEnv(name) {
   const headers = collectHeaders('editHeadersContainer');
   const auth = collectAuthData();
 
-  const body = { server_name: serverName, headers, authentication: auth };
+  const body = { server_name: serverName, headers, authentication: auth, version: state.envData[name]?.version };
   if (connStr) body.connection_string = connStr;
 
   const btn = document.getElementById('envSaveBtn');
@@ -978,6 +982,7 @@ async function saveEnv(name) {
     const badge = document.getElementById(`badge-${name}`);
     if (badge) badge.innerHTML = '';
     state.envData[name] = await api(`/_/api/environments/${encodeURIComponent(name)}`);
+    if (state.selected === name) paintEnvDetail(name, state.envData[name], false);
   } catch(e) {}
   finally { btn?.classList.remove('is-loading'); }
 }
@@ -990,8 +995,14 @@ async function toggleRaw(name) {
       try {
         const r = await api(`/_/api/environments/${encodeURIComponent(name)}/raw`, { silent: true });
         d._rawContent = r.content;
+        d._rawVersion = r.version;
         state.polledLastMod = r.last_modified;
-      } catch(_) {
+      } catch(e) {
+        if (e.status !== 404) {
+          state.rawMode = false;
+          toast(e.message, 'error');
+          return;
+        }
         d._rawContent = JSON.stringify({ ConnectionString: '', ServerName: d.server_name ?? '', Headers: d.headers ?? {} }, null, 2);
       }
       state.envData[name] = d;
@@ -1024,13 +1035,14 @@ async function saveRaw(name) {
   btn?.classList.add('is-loading');
   try {
     const result = await api(`/_/api/environments/${encodeURIComponent(name)}/raw`, {
-      method: 'PUT', body: { content }, success: `Saved ${name}`
+      method: 'PUT', body: { content, version: state.envData[name]?._rawVersion }, success: `Saved ${name}`
     });
     state.polledLastMod = result.last_modified;
     state.isDirty = false;
     hideBanner();
     const d = await api(`/_/api/environments/${encodeURIComponent(name)}`);
     d._rawContent = content;
+    d._rawVersion = result.version;
     state.envData[name] = d;
     const dot = document.getElementById(`dot-${name}`);
     if (dot) dot.style.background = 'hsl(142 70% 45%)';
@@ -1161,7 +1173,6 @@ function openCreateDrawer() {
   document.getElementById('createNameErr').style.display = 'none';
   document.getElementById('createHeaders').innerHTML = buildKvEditor({ 
     DatabaseName: '', 
-    ServerName: '', 
     Origin: 'Portway' 
   });
   document.getElementById('createAuthContainer').innerHTML = buildAuthSection(null, 'create');
@@ -1216,13 +1227,30 @@ async function submitCreate() {
   if (connStr) createBody.connection_string = connStr;
   try {
     await api('/_/api/environments', {
-      method: 'POST', body: createBody, success: `Environment "${name}" created`
+      method: 'POST', body: createBody, success: `Environment "${name}" created`, silent: true
     });
-    await closeCreateDrawer();
-    await loadGlobal();
-    selectEnv(name);
-  } catch(e) {}
+    await finishCreate(name);
+  } catch(e) {
+    if (e.field !== 'use_existing') toast(e.message, 'error');
+    else showAlertDialog({
+      title: `Use the saved files of "${name}"?`,
+      description: 'An earlier environment with this name left its settings and secrets. The values in this form are ignored.',
+      actionLabel: 'Use saved files',
+      onConfirm: async () => {
+        try {
+          await api('/_/api/environments', { method: 'POST', body: { name, use_existing: true }, success: `Environment "${name}" restored` });
+          await finishCreate(name);
+        } catch (err) {}
+      }
+    });
+  }
   finally { btn?.classList.remove('is-loading'); }
+}
+
+async function finishCreate(name) {
+  await closeCreateDrawer();
+  await loadGlobal();
+  selectEnv(name);
 }
 
 async function refreshAll() {

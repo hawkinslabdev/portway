@@ -66,7 +66,7 @@ public static partial class WebUiEndpointExtensions
 
         app.MapPut("/_/api/tokens/{id:int}", async (int id, HttpContext context, TokenService tokenService) =>
         {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            var body = BodyOf(context);
 
             if (body.TryGetProperty("allowed_scopes", out var scopes) && scopes.ValueKind == JsonValueKind.String)
             {
@@ -119,7 +119,7 @@ public static partial class WebUiEndpointExtensions
                 .Where(key => body.TryGetProperty(key, out _));
             Audit(context, "update", await NameOf(tokenService, id), string.Join(", ", changed));
             return Results.Ok(new { ok = true });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).ExcludeFromDescription();
 
         app.MapDelete("/_/api/tokens/{id:int}", async (int id, HttpContext context, TokenService tokenService) =>
         {

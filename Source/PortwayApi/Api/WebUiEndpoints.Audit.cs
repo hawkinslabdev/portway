@@ -50,6 +50,10 @@ public static partial class WebUiEndpointExtensions
             if (targetPath is null)
                 return PortwayResults.MinimalError("This change type cannot be restored", 400);
 
+            if (entry.TargetType == "endpoint" && !File.Exists(targetPath)
+                && EndpointNameError(entry.Target[..entry.Target.IndexOf('/')], entry.Target[(entry.Target.IndexOf('/') + 1)..], targetPath) is { } nameError)
+                return PortwayResults.MinimalError(nameError, 409);
+
             if (!Services.Configuration.ConfigBackupService.Restore(entry.BackupPath, targetPath))
                 return PortwayResults.MinimalError("Restore failed", 500);
 
@@ -66,7 +70,7 @@ public static partial class WebUiEndpointExtensions
 
             Audit(context, "restore", entry.TargetType, entry.Target, $"restored audit entry {id}");
             return Results.Ok(new { ok = true });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // Token management endpoints
     }

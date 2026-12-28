@@ -28,23 +28,32 @@ public static partial class WebUiEndpointExtensions
             if (!File.Exists(filePath!))
                 return PortwayResults.MinimalError("Endpoint not found", 404);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            var newName = body.TryGetProperty("new_name", out var nn) ? nn.GetString()?.Trim() ?? "" : "";
+            var body = BodyOf(context);
+            var newName = TextOf(body, "new_name")?.Trim() ?? "";
             if (!Regex.IsMatch(newName, @"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$"))
                 return PortwayResults.MinimalError("Invalid name", 400);
 
             var (newFilePath, newErr) = ResolveEndpointPath(type, newName);
             if (newErr != null) return PortwayResults.MinimalError(newErr, 400);
-            if (File.Exists(newFilePath!))
-                return PortwayResults.MinimalError("An endpoint with that name already exists", 409);
 
             var oldDir = Path.GetDirectoryName(filePath!)!;
+            var newDir = Path.GetDirectoryName(newFilePath!)!;
+            if (newDir == oldDir)
+                return PortwayResults.MinimalError("An endpoint with that name already exists", 409);
+            if (EndpointNameError(type, newName, newFilePath!, oldDir) is { } nameError)
+                return PortwayResults.MinimalError(nameError, 409);
+            if (NestedEndpointsError(oldDir, "Move or delete") is { } nestedError)
+                return PortwayResults.MinimalError(nestedError, 409);
+            if (newDir.StartsWith(oldDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return PortwayResults.MinimalError("An endpoint cannot move into its own folder", 409);
+            if (Directory.Exists(newDir) && !newDir.Equals(oldDir, StringComparison.OrdinalIgnoreCase))
+                return PortwayResults.MinimalError("A folder with that name already exists", 409);
+
             var oldFolderName = Path.GetFileName(oldDir);
             if (TypeStringToEndpointType(type) is { } renamedType
                 && EndpointHandler.GroupTitleError(renamedType, WithoutNamespace(await File.ReadAllTextAsync(filePath!), oldFolderName), newFilePath!, EndpointsDirectoryOf(type)!, name) is { } titleError)
                 return PortwayResults.MinimalError(titleError, 409);
 
-            var newDir = Path.GetDirectoryName(newFilePath!)!;
             Directory.CreateDirectory(Path.GetDirectoryName(newDir)!);
             Directory.Move(oldDir, newDir);
 
@@ -55,7 +64,7 @@ public static partial class WebUiEndpointExtensions
                 var movedJson = await File.ReadAllTextAsync(newFilePath!);
                 var cleared = WithoutNamespace(movedJson, oldFolderName);
                 if (!ReferenceEquals(cleared, movedJson))
-                    await File.WriteAllTextAsync(newFilePath!, cleared);
+                    await AtomicFile.WriteAllTextAsync(newFilePath!, cleared);
             }
             catch (Exception ex) { Log.Warning(ex, "Renamed endpoint to {NewName} but could not clear doubled Namespace from entity.json", newName); }
 
@@ -64,7 +73,7 @@ public static partial class WebUiEndpointExtensions
 
             Audit(context, "rename", "endpoint", $"{type}/{name} -> {type}/{actualName}");
             return Results.Ok(new { ok = true, name = actualName });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // GET /_/api/endpoints/{type}/{**name}?raw=true , fetch a single endpoint file (structured or raw JSON)
         app.MapGet("/_/api/endpoints/{type}/{**name}", (string type, string name, HttpContext context) =>
@@ -78,15 +87,16 @@ public static partial class WebUiEndpointExtensions
             try
             {
                 var raw = File.ReadAllText(filePath!);
+                var version = ContentVersion(raw);
                 if (context.Items[SignedInRoleKey] as string != AdminUserRoles.Administrator)
                     raw = RedactEndpointUrls(raw);
                 var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(filePath!), TimeSpan.Zero).ToUnixTimeSeconds();
 
                 if (context.Request.Query["raw"] == "true")
-                    return Results.Json(new { content = raw, last_modified = lastMod });
+                    return Results.Json(new { content = raw, last_modified = lastMod, version });
 
                 var content = JsonDocument.Parse(raw).RootElement.Clone();
-                return Results.Json(new { name, type, content, last_modified = lastMod, raw });
+                return Results.Json(new { name, type, content, last_modified = lastMod, version, raw });
             }
             catch (Exception ex)
             {
@@ -101,7 +111,7 @@ public static partial class WebUiEndpointExtensions
             var (filePath, err) = ResolveEndpointPath(type, name);
             if (err != null) return PortwayResults.MinimalError(err, 400);
 
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            var body = BodyOf(context);
 
             string rawContent;
             if (context.Request.Query["raw"] == "true")
@@ -118,6 +128,11 @@ public static partial class WebUiEndpointExtensions
             }
 
             var existing = File.Exists(filePath!) ? await File.ReadAllTextAsync(filePath!) : null;
+            if (StaleEdit(body, existing is null ? null : ContentVersion(existing), "endpoint") is { } stale)
+                return stale;
+            if (existing is null && EndpointNameError(type, name, filePath!) is { } nameError)
+                return PortwayResults.MinimalError(nameError, 400);
+
             var format = FormatOf(existing);
             try
             {
@@ -132,9 +147,12 @@ public static partial class WebUiEndpointExtensions
             if (putErrors.Count > 0)
                 return ConfigErrors(putErrors);
 
+            if (existing?.EndsWith('\n') == true)
+                rawContent += "\n";
+
             Directory.CreateDirectory(Path.GetDirectoryName(filePath!)!);
             var backupPath = Services.Configuration.ConfigBackupService.Backup(filePath!);
-            await File.WriteAllTextAsync(filePath!, existing?.EndsWith('\n') == true ? rawContent + "\n" : rawContent);
+            await AtomicFile.WriteAllTextAsync(filePath!, rawContent);
             var lastMod = new DateTimeOffset(File.GetLastWriteTimeUtc(filePath!), TimeSpan.Zero).ToUnixTimeSeconds();
 
             var epType = TypeStringToEndpointType(type);
@@ -142,14 +160,14 @@ public static partial class WebUiEndpointExtensions
 
             Audit(context, "update", "endpoint", $"{type}/{name}", null, backupPath);
 
-            return Results.Ok(new { ok = true, last_modified = lastMod, warnings = (string[])[.. putWarnings, .. await MissingSecretWarningsAsync(app.Services, rawContent)] });
-        }).ExcludeFromDescription();
+            return Results.Ok(new { ok = true, last_modified = lastMod, version = ContentVersion(rawContent), warnings = (string[])[.. putWarnings, .. await MissingSecretWarningsAsync(app.Services, rawContent)] });
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // POST /_/api/endpoints/{type} , create a new endpoint
         app.MapPost("/_/api/endpoints/{type}", async (string type, HttpContext context) =>
         {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
-            var name = body.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            var body = BodyOf(context);
+            var name = TextOf(body, "name") ?? "";
 
             if (!Regex.IsMatch(name, @"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$"))
                 return PortwayResults.MinimalError("Invalid endpoint name. Use letters, numbers, hyphens, underscores, and forward slashes as separators.", 400);
@@ -159,6 +177,8 @@ public static partial class WebUiEndpointExtensions
 
             if (File.Exists(filePath!))
                 return PortwayResults.MinimalError("Endpoint already exists", 409);
+            if (EndpointNameError(type, name, filePath!) is { } nameError)
+                return PortwayResults.MinimalError(nameError, 409);
 
             string rawContent;
             if (body.TryGetProperty("content", out var contentEl) && contentEl.ValueKind == JsonValueKind.String)
@@ -176,14 +196,14 @@ public static partial class WebUiEndpointExtensions
                 return ConfigErrors(postErrors);
 
             Directory.CreateDirectory(Path.GetDirectoryName(filePath!)!);
-            await File.WriteAllTextAsync(filePath!, rawContent);
+            await AtomicFile.WriteAllTextAsync(filePath!, rawContent);
 
             var epType = TypeStringToEndpointType(type);
             ReloadEndpoints(app.Services, epType);
 
             Audit(context, "create", "endpoint", $"{type}/{name}");
             return Results.Json(new { ok = true, name, warnings = (string[])[.. postWarnings, .. await MissingSecretWarningsAsync(app.Services, rawContent)] }, statusCode: 201);
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // DELETE /_/api/endpoints/{type}/{**name} , remove an endpoint
         app.MapDelete("/_/api/endpoints/{type}/{**name}", (string type, string name, HttpContext context) =>
@@ -197,19 +217,21 @@ public static partial class WebUiEndpointExtensions
             if (!IsVersionPath(name) && VersionFolders(Path.GetDirectoryName(filePath!)!) is { Count: > 0 } versions)
                 return PortwayResults.MinimalError($"Delete versions {string.Join(", ", versions)} first", 409);
 
+            var dir = Path.GetDirectoryName(filePath!)!;
+            if (NestedEndpointsError(dir, "Delete") is { } nestedError)
+                return PortwayResults.MinimalError(nestedError, 409);
+
             var backupPath = Services.Configuration.ConfigBackupService.Backup(filePath!);
-            var dir = Path.GetDirectoryName(filePath!);
-            if (dir != null && Directory.Exists(dir))
-                Directory.Delete(dir, true);
-            else
-                File.Delete(filePath!);
+            if (backupPath is null || !Services.Configuration.ConfigBackupService.BackupSiblings(filePath!))
+                return PortwayResults.MinimalError("Backup failed. The endpoint was not deleted.", 500);
+            Directory.Delete(dir, true);
 
             var epType = TypeStringToEndpointType(type);
             ReloadEndpoints(app.Services, epType);
 
             Audit(context, "delete", "endpoint", $"{type}/{name}", null, backupPath);
             return Results.Ok(new { ok = true });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // copies the base entity.json and its sibling files into the next version folder
         app.MapPost("/_/api/endpoints/{type}/versions/{**name}", (string type, string name, HttpContext context) =>
@@ -229,10 +251,10 @@ public static partial class WebUiEndpointExtensions
             var targetDir = Path.Combine(baseDir, $"v{next}");
             Directory.CreateDirectory(targetDir);
             foreach (var source in Directory.GetFiles(sourceDir))
-                File.Copy(source, Path.Combine(targetDir, Path.GetFileName(source)));
+                if (!source.Equals(filePath, StringComparison.Ordinal))
+                    File.Copy(source, Path.Combine(targetDir, Path.GetFileName(source)), overwrite: true);
 
-            var copied = Path.Combine(targetDir, "entity.json");
-            File.WriteAllText(copied, WithoutLifecycle(File.ReadAllText(copied)));
+            AtomicFile.WriteAllText(Path.Combine(targetDir, "entity.json"), WithoutLifecycle(File.ReadAllText(filePath!)));
 
             var epType = TypeStringToEndpointType(type);
             ReloadEndpoints(app.Services, epType);
@@ -240,12 +262,12 @@ public static partial class WebUiEndpointExtensions
             var versionName = $"{baseName}/v{next}";
             Audit(context, "create", "endpoint", $"{type}/{versionName}", $"new version of {name}");
             return Results.Ok(new { ok = true, name = versionName, version = $"v{next}" });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(SerializeConfigWrite).ExcludeFromDescription();
 
         // POST /_/api/endpoints/{type}/validate , dry-run configuration check without saving
         app.MapPost("/_/api/endpoints/{type}/validate", async (string type, HttpContext context) =>
         {
-            var body = await context.Request.ReadFromJsonAsync<JsonElement>();
+            var body = BodyOf(context);
             if (!body.TryGetProperty("content", out var contentEl) || contentEl.ValueKind == JsonValueKind.Undefined)
                 return PortwayResults.MinimalError("content field required", 400);
 
@@ -286,7 +308,7 @@ public static partial class WebUiEndpointExtensions
             }
 
             return Results.Json(new { valid = errors.Count == 0, errors = errors.Distinct().ToList(), warnings = checkWarnings });
-        }).ExcludeFromDescription();
+        }).AddEndpointFilter(RequireJsonObject).ExcludeFromDescription();
 
         // Client JS errors, unauthenticated for sendBeacon and IP rate limited
     }
