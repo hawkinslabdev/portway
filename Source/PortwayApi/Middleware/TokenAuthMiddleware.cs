@@ -139,7 +139,7 @@ public sealed class TokenAuthMiddleware
         }
 
         // Extract endpoint name from request path
-        string? endpointName = ExtractEndpointName(context);
+        string? endpointName = context.Request.Path.StartsWithSegments("/health/details") ? HealthDetailsScope : ExtractEndpointName(context);
 
         // Verify token and retrieve details in a single cache-backed call
         var tokenDetails = await tokenService.GetTokenDetailsByTokenAsync(tokenString);
@@ -295,6 +295,7 @@ public sealed class TokenAuthMiddleware
         return true;
     }
 
+    private const string HealthDetailsScope = "health/details";
     private const string FileScopePrefix = "files/";
     private const string CompositeScopePrefix = "composite/";
     private const string BearerChallenge = "Bearer realm=\"portway\"";
