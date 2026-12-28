@@ -53,8 +53,6 @@ Portway is an MCP server over HTTP at `/mcp`. Endpoints with MCP enabled are too
 
 The [security guide](https://melosso.github.io/portway/guide/security) and [MCP guide](https://melosso.github.io/portway/guide/mcp) describe tokens, scopes and client setup.
 
-![A brief preview of Portway](.github/images/portway.gif)
-
 ---
 
 ## Documentation
@@ -66,6 +64,8 @@ The application uses [Scalar](https://github.com/scalar/scalar) to render your O
 
 ### Walkthrough
 The [documentation](https://melosso.github.io/portway/) describes setup, usage and advanced configuration, with configuration examples for each endpoint type and complete application examples.
+
+![A brief preview of Portway](.github/images/portway.gif)
 
 ## Contribution 
 
